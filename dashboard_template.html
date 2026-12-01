@@ -1,592 +1,265 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Scouting Report</title>
-<meta name="description" content="FPL predictions and undervalued differential picks from a self-trained ML model." />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%BD%3C/text%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%230f7a5a'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23f6f7f4'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
-
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
 <style>
-  :root {
-    color-scheme: light;
-    --page: #f4f3ee;
-    --surface: #fbfaf7;
-    --surface-raised: #ffffff;
-    --ink-primary: #14170f;
-    --ink-secondary: #565b4f;
-    --ink-muted: #8b9080;
-    --border: rgba(20,23,15,0.10);
-    --border-strong: rgba(20,23,15,0.16);
-    --accent: #1f6b4a;
-    --accent-ink: #ffffff;
-    --accent-soft: #e4efe7;
-    --gold: #96650f;
-    --gold-soft: #f7ecd8;
-    --seq-100: #cde2fb; --seq-250: #86b6ef; --seq-400: #3987e5; --seq-450: #2a78d6;
-    --seq-500: #256abf; --seq-550: #1c5cab; --seq-600: #184f95; --seq-650: #104281; --seq-700: #0d366b;
-    --gridline: #e1e0d9;
-    --baseline: #c3c2b7;
-    --good: #0ca30c;
-    --critical: #d03b3b;
-    --diff-1: #0ca30c; --diff-2: #7cad2e; --diff-3: #96650f; --diff-4: #d97a3a; --diff-5: #d03b3b;
-    --pos-gk: #2a78d6; --pos-def: #1baf7a; --pos-mid: #4a3aa7; --pos-fwd: #e34948;
-    --shadow: 0 1px 2px rgba(20,23,15,0.06), 0 8px 24px -12px rgba(20,23,15,0.16);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      color-scheme: dark;
-      --page: #0c0e0a;
-      --surface: #14170f;
-      --surface-raised: #191d13;
-      --ink-primary: #f6f7f2;
-      --ink-secondary: #b9bfae;
-      --ink-muted: #83887a;
-      --border: rgba(255,255,255,0.10);
-      --border-strong: rgba(255,255,255,0.16);
-      --accent: #46b07e;
-      --accent-ink: #0c0e0a;
-      --accent-soft: rgba(70,176,126,0.14);
-      --gold: #e0ac4f;
-      --gold-soft: rgba(224,172,79,0.14);
-      --seq-100: #cde2fb; --seq-250: #86b6ef; --seq-400: #3987e5; --seq-450: #2a78d6;
-      --seq-500: #3987e5; --seq-550: #5598e7; --seq-600: #6da7ec; --seq-650: #86b6ef; --seq-700: #9ec5f4;
-      --gridline: #2c2c2a;
-      --baseline: #383835;
-      --good: #0ca30c;
-    --critical: #d03b3b;
-    --diff-1: #0ca30c; --diff-2: #7cad2e; --diff-3: #96650f; --diff-4: #d97a3a; --diff-5: #d03b3b;
-      --pos-gk: #3987e5; --pos-def: #199e70; --pos-mid: #9085e9; --pos-fwd: #e66767;
-      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
-    }
-  }
-  :root[data-theme="dark"] {
+/* Layout concept: a decision cockpit. One sticky rail of sections, the week's three decisions first
+   (transfers, captain, chips), the lineup, then the explorer and the evidence. Everything scanned,
+   nothing read top to bottom. */
+:root {
+  --bg: #f3f5f1;
+  --surface: #ffffff;
+  --surface-2: #e9ede6;
+  --ink: #15201a;
+  --ink-2: #4a5a51;
+  --muted: #7d8c83;
+  --line: #d6ddd6;
+  --accent: #0f7a5a;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcefe6;
+  --gold: #b8860b;
+  --gold-soft: #f6ecd0;
+  --good: #1d8a4e;
+  --warn: #c7811e;
+  --bad: #c0392b;
+  --pitch-a: #2e8b57;
+  --pitch-b: #2a7f4f;
+  --fdr-1: #2f9e5b; --fdr-2: #86c48a; --fdr-3: #d9d9c9; --fdr-4: #e8955a; --fdr-5: #c74a3a;
+  --fdr-ink-light: #ffffff; --fdr-ink-dark: #15201a;
+  --display: "Barlow Semi Condensed", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(21,32,26,.06), 0 8px 24px -16px rgba(21,32,26,.25);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1512; --surface: #171f1a; --surface-2: #1f2a23; --ink: #e9efe9; --ink-2: #b7c3ba; --muted: #7f8d84; --line: #2b3831;
+    --accent: #3fbf8a; --accent-ink: #0f1512; --accent-soft: #163d2f; --gold: #e0b03a; --gold-soft: #3a3014;
+    --good: #45c27a; --warn: #e2a048; --bad: #e06555; --pitch-a: #1f5e3c; --pitch-b: #1a5335;
+    --fdr-3: #3a443d; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -16px rgba(0,0,0,.6);
     color-scheme: dark;
-    --page: #0c0e0a;
-    --surface: #14170f;
-    --surface-raised: #191d13;
-    --ink-primary: #f6f7f2;
-    --ink-secondary: #b9bfae;
-    --ink-muted: #83887a;
-    --border: rgba(255,255,255,0.10);
-    --border-strong: rgba(255,255,255,0.16);
-    --accent: #46b07e;
-    --accent-ink: #0c0e0a;
-    --accent-soft: rgba(70,176,126,0.14);
-    --gold: #e0ac4f;
-    --gold-soft: rgba(224,172,79,0.14);
-    --seq-100: #cde2fb; --seq-250: #86b6ef; --seq-400: #3987e5; --seq-450: #2a78d6;
-    --seq-500: #3987e5; --seq-550: #5598e7; --seq-600: #6da7ec; --seq-650: #86b6ef; --seq-700: #9ec5f4;
-    --gridline: #2c2c2a;
-    --baseline: #383835;
-    --good: #0ca30c;
-    --critical: #d03b3b;
-    --diff-1: #0ca30c; --diff-2: #7cad2e; --diff-3: #96650f; --diff-4: #d97a3a; --diff-5: #d03b3b;
-    --pos-gk: #3987e5; --pos-def: #199e70; --pos-mid: #9085e9; --pos-fwd: #e66767;
-    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
   }
-
-  * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; max-width: 100%; overflow-x: hidden; }
-  body {
-    background: var(--page);
-    color: var(--ink-primary);
-    font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-    font-size: 15px;
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-  }
-  h1, h2, h3 { font-family: "Big Shoulders Display", system-ui, sans-serif; font-weight: 700; text-wrap: balance; margin: 0; }
-  .mono { font-family: "IBM Plex Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-
-  .shell { max-width: 1180px; margin: 0 auto; padding: 0 20px 64px; }
-
-  /* header */
-  .topbar {
-    position: sticky; top: 0; z-index: 20;
-    background: color-mix(in srgb, var(--page) 92%, transparent);
-    backdrop-filter: blur(10px);
-    border-bottom: 1px solid var(--border);
-  }
-  .topbar-inner {
-    max-width: 1180px; margin: 0 auto; padding: 16px 20px;
-    display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  }
-  .brand { display: flex; align-items: baseline; gap: 10px; }
-  .brand h1 { font-size: 26px; letter-spacing: 0.2px; }
-  .brand .tagline { color: var(--ink-muted); font-size: 13px; }
-  .meta-line { color: var(--ink-secondary); font-size: 13px; display: flex; gap: 14px; flex-wrap: wrap; }
-  .meta-line strong { color: var(--ink-primary); font-weight: 600; }
-
-  /* stat tiles */
-  .tiles {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
-    margin: 28px 0 40px;
-  }
-  @media (max-width: 720px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
-  .tile {
-    background: var(--surface-raised); border: 1px solid var(--border); border-radius: 10px;
-    padding: 16px 18px; box-shadow: var(--shadow); min-width: 0;
-  }
-  .tile .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); font-weight: 600; }
-  .tile .value { font-family: "Big Shoulders Display", sans-serif; font-size: 32px; font-weight: 700; margin-top: 4px; line-height: 1; }
-  .tile .sub { font-size: 12.5px; color: var(--ink-secondary); margin-top: 6px; }
-  .tile.gold { background: var(--gold-soft); border-color: color-mix(in srgb, var(--gold) 30%, var(--border)); }
-  .tile.gold .value { color: var(--gold); }
-
-  section { margin: 48px 0; }
-  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; flex-wrap: wrap; }
-  .section-head h2 { font-size: 24px; }
-  .section-intro { color: var(--ink-secondary); font-size: 14px; max-width: 62ch; margin: 6px 0 20px; }
-
-  /* reference sections: supporting context (fixture ticker, model insights) that most visits
-     don't need immediately -- collapsed by default so they don't compete with the picks above. */
-  .ref-section {
-    margin: 32px 0; border: 1px solid var(--border); border-radius: 12px;
-    background: var(--surface-raised); padding: 4px 20px;
-  }
-  .ref-section[open] { padding-bottom: 20px; }
-  .ref-section summary {
-    display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
-    padding: 16px 0; cursor: pointer; list-style: none; user-select: none;
-  }
-  .ref-section summary::-webkit-details-marker { display: none; }
-  .ref-section summary h2 { font-size: 18px; }
-  .ref-section summary::before {
-    content: "›"; display: inline-block; color: var(--ink-muted); font-size: 18px; font-weight: 700;
-    transition: transform 0.15s; transform: rotate(0deg);
-  }
-  .ref-section[open] summary::before { transform: rotate(90deg); }
-  .ref-section .summary-hint { color: var(--ink-muted); font-size: 13px; }
-  .ref-section .section-intro { margin-top: 0; }
-
-  /* chips / filters */
-  .chip-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-  .chip {
-    font-family: "Public Sans", sans-serif; font-size: 13px; font-weight: 600;
-    padding: 6px 13px; border-radius: 999px; border: 1px solid var(--border-strong);
-    background: var(--surface-raised); color: var(--ink-secondary); cursor: pointer;
-    transition: background 0.12s, color 0.12s, border-color 0.12s;
-  }
-  .chip:hover { border-color: var(--accent); color: var(--ink-primary); }
-  .chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-
-  /* chart + table two-col */
-  .gems-layout { display: grid; grid-template-columns: 1.1fr 1fr; gap: 24px; align-items: start; }
-  @media (max-width: 900px) { .gems-layout { grid-template-columns: 1fr; } }
-
-  .card {
-    background: var(--surface-raised); border: 1px solid var(--border); border-radius: 12px;
-    padding: 18px 20px; box-shadow: var(--shadow);
-    /* Grid/flex items default to min-width:auto, which refuses to shrink below the content's
-       natural size -- a wide table inside pushes the whole grid track (and the page) wider
-       instead of scrolling internally. min-width:0 lets the table's own overflow-x:auto work. */
-    min-width: 0;
-  }
-  .card h3 { font-size: 15px; font-weight: 600; font-family: "Public Sans", sans-serif; color: var(--ink-secondary); margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.04em; font-size: 12px; }
-
-  #scatter-tooltip {
-    position: fixed; pointer-events: none; z-index: 50; display: none;
-    background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: 8px;
-    padding: 10px 12px; box-shadow: var(--shadow); font-size: 12.5px; max-width: 220px;
-  }
-  #scatter-tooltip .t-name { font-weight: 700; font-family: "Big Shoulders Display", sans-serif; font-size: 15px; }
-  #scatter-tooltip .t-row { display: flex; justify-content: space-between; gap: 10px; color: var(--ink-secondary); margin-top: 2px; }
-  #scatter-tooltip .t-row b { color: var(--ink-primary); }
-
-  .axis-label { fill: var(--ink-muted); font-size: 10px; font-family: "Public Sans", sans-serif; }
-  .grid-line { stroke: var(--gridline); stroke-width: 1; }
-  .baseline-line { stroke: var(--baseline); stroke-width: 1; }
-  .scatter-dot { stroke: var(--surface-raised); stroke-width: 1.2; cursor: pointer; transition: r 0.1s; }
-  .scatter-dot:hover { stroke: var(--ink-primary); }
-
-  /* tables */
-  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 10px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 560px; }
-  thead th {
-    position: sticky; top: 0; background: var(--surface); text-align: left;
-    padding: 10px 12px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
-    color: var(--ink-muted); font-weight: 600; border-bottom: 1px solid var(--border-strong);
-    cursor: pointer; white-space: nowrap; user-select: none;
-  }
-  thead th.sorted { color: var(--accent); }
-  thead th .arrow { font-size: 9px; margin-left: 3px; opacity: 0.7; }
-  tbody td { padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
-  tbody tr:hover { background: var(--surface); }
-  tbody tr:last-child td { border-bottom: none; }
-  td.num, th.num { text-align: right; font-family: "IBM Plex Mono", monospace; font-variant-numeric: tabular-nums; }
-
-  .pos-pill {
-    display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px;
-    color: #fff; letter-spacing: 0.02em;
-  }
-  .pos-GK { background: var(--pos-gk); }
-  .pos-DEF { background: var(--pos-def); }
-  .pos-MID { background: var(--pos-mid); }
-  .pos-FWD { background: var(--pos-fwd); }
-
-  .gap-positive { color: var(--good); font-weight: 600; }
-
-  /* my team */
-  .team-summary { display: flex; flex-wrap: wrap; gap: 20px; align-items: baseline; margin-bottom: 18px; }
-  .team-summary .big { font-family: "Big Shoulders Display", sans-serif; font-size: 28px; font-weight: 700; }
-  .team-summary .label { color: var(--ink-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
-  .team-row-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); font-weight: 600; margin: 16px 0 8px; }
-  .team-row-label:first-child { margin-top: 0; }
-  .team-players { display: flex; flex-wrap: wrap; gap: 8px; }
-
-  /* Pitch view: one horizontal line per formation row (GK/DEF/MID/FWD), like the real FPL app,
-     instead of one flat wrapped list -- makes the shape of the XI legible at a glance. */
-  /* Pitch markings drawn once as an SVG (goal frame, penalty/six-yard box, corner arcs, halfway
-     line, center circle) and layered over a bold mown-stripe effect -- three CSS background
-     layers instead of an external image asset. --pitch-stripe-a/-b are overridden per theme below
-     so the markings SVG itself never needs to change. A trapezoid clip-path (narrower at the
-     goal end) fakes the same behind-the-goal perspective the real FPL app's pitch graphic uses. */
-  :root { --pitch-stripe-a: #2d8159; --pitch-stripe-b: #256b4a; }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) { --pitch-stripe-a: #1c4a34; --pitch-stripe-b: #163d2b; }
-  }
-  :root[data-theme="dark"] { --pitch-stripe-a: #1c4a34; --pitch-stripe-b: #163d2b; }
-  .pitch {
-    background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 460'%3E%3Cg fill='none' stroke='rgba(255,255,255,0.6)' stroke-width='2'%3E%3Crect x='8' y='8' width='284' height='444'/%3E%3Cpath d='M8 24 A16 16 0 0 1 24 8'/%3E%3Cpath d='M276 8 A16 16 0 0 1 292 24'/%3E%3Crect x='68' y='8' width='164' height='58'/%3E%3Crect x='115' y='8' width='70' height='22'/%3E%3Cpath d='M115 66 A35 35 0 0 1 185 66'/%3E%3Cline x1='8' y1='230' x2='292' y2='230'/%3E%3Ccircle cx='150' cy='230' r='38'/%3E%3C/g%3E%3Ccircle cx='150' cy='230' r='2.5' fill='rgba(255,255,255,0.6)'/%3E%3Crect x='128' y='-6' width='44' height='15' fill='rgba(255,255,255,0.25)' stroke='rgba(255,255,255,0.75)' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat top center / 96% 98%,
-      repeating-linear-gradient(180deg, var(--pitch-stripe-a) 0px, var(--pitch-stripe-a) 42px, var(--pitch-stripe-b) 42px, var(--pitch-stripe-b) 84px);
-    clip-path: polygon(6% 0%, 94% 0%, 100% 100%, 0% 100%);
-    padding: 30px 14px 22px; display: flex; flex-direction: column; gap: 14px;
-  }
-  .pitch-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-
-  .player-card {
-    display: flex; flex-direction: column; align-items: center; gap: 3px;
-    background: var(--surface-raised); border: 1px solid rgba(255,255,255,0.14); border-radius: 10px;
-    padding: 8px 10px; min-width: 88px; box-shadow: var(--shadow); position: relative;
-  }
-  .player-card .pos-pill { position: absolute; top: -8px; left: -8px; }
-  .player-card .shirt { width: 38px; height: auto; }
-  .player-card .name { font-size: 12.5px; font-weight: 600; text-align: center; white-space: nowrap; }
-  .player-card .cost { font-family: "IBM Plex Mono", monospace; color: var(--ink-muted); font-size: 11px; }
-  .player-card .pts { font-family: "IBM Plex Mono", monospace; color: var(--accent); font-size: 13px; font-weight: 700; }
-  .opp-tag {
-    font-size: 9.5px; font-weight: 700; color: #fff; padding: 1px 6px; border-radius: 4px;
-    letter-spacing: 0.02em; white-space: nowrap;
-  }
-  .player-card .captain-tag {
-    position: absolute; top: -8px; right: -8px;
-    font-size: 10px; font-weight: 700; background: var(--gold); color: var(--page); border-radius: 999px;
-    width: 17px; height: 17px; display: flex; align-items: center; justify-content: center;
-  }
-
-  .team-player {
-    display: flex; align-items: center; gap: 8px; background: var(--surface-raised); border: 1px solid var(--border);
-    border-radius: 8px; padding: 8px 12px; font-size: 13px; box-shadow: var(--shadow);
-  }
-  .team-player.bench { opacity: 0.75; }
-  .team-player .cost { font-family: "IBM Plex Mono", monospace; color: var(--ink-muted); font-size: 12px; }
-  .team-player .pts { font-family: "IBM Plex Mono", monospace; color: var(--ink-secondary); font-size: 12px; }
-  .team-player .captain-tag {
-    font-size: 10px; font-weight: 700; background: var(--gold); color: var(--page); border-radius: 4px; padding: 1px 5px;
-  }
-  .team-history-table td.diff-good { color: var(--good); font-weight: 600; }
-  .team-history-table td.diff-bad { color: var(--critical); font-weight: 600; }
-  .team-empty { color: var(--ink-muted); font-size: 14px; padding: 20px 0; }
-  .retro-tag {
-    display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
-    background: var(--gold-soft); color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
-    border-radius: 4px; padding: 1px 6px; vertical-align: middle; cursor: help;
-  }
-
-  .ha-pill {
-    display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 5px;
-    border: 1px solid var(--border-strong); color: var(--ink-secondary); letter-spacing: 0.02em;
-  }
-  .ha-pill.home { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--border-strong)); }
-
-  .luck-due { color: var(--good); font-weight: 600; }
-  .luck-hot { color: var(--gold); font-weight: 600; }
-
-  .badge-icon { font-size: 11px; margin-left: 3px; cursor: help; }
-
-  .why-btn {
-    font-family: "Public Sans", sans-serif; font-size: 11.5px; font-weight: 600;
-    padding: 3px 9px; border-radius: 6px; border: 1px solid var(--border-strong);
-    background: var(--surface); color: var(--ink-secondary); cursor: pointer; white-space: nowrap;
-  }
-  .why-btn:hover { border-color: var(--accent); color: var(--ink-primary); }
-  .why-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-  tr.exp-row-wrap td { padding: 14px 20px 18px; background: var(--surface); white-space: normal; }
-  .exp-intro { color: var(--ink-muted); font-size: 12px; margin-bottom: 10px; }
-  .exp-row { display: grid; grid-template-columns: 190px 1fr 56px; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
-  .exp-label { color: var(--ink-secondary); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .exp-bar-track { position: relative; background: var(--gridline); border-radius: 4px; height: 10px; overflow: hidden; }
-  .exp-bar-fill { position: absolute; top: 0; bottom: 0; height: 100%; }
-  .exp-bar-fill.exp-pos { background: var(--good); left: 50%; }
-  .exp-bar-fill.exp-neg { background: var(--critical); right: 50%; }
-  .exp-value { font-family: "IBM Plex Mono", monospace; font-size: 12px; text-align: right; }
-  .exp-value.exp-pos-text { color: var(--good); }
-  .exp-value.exp-neg-text { color: var(--critical); }
-  .exp-empty { color: var(--ink-muted); font-size: 13px; }
-
-  .transfer-row {
-    display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 13.5px; font-weight: 600;
-  }
-  .transfer-out { color: var(--critical); }
-  .transfer-in { color: var(--good); }
-  .transfer-arrow { color: var(--ink-muted); }
-  .transfer-row .cost { font-family: "IBM Plex Mono", monospace; font-weight: 400; color: var(--ink-muted); font-size: 12px; }
-
-  .plan-banner {
-    border-radius: 10px; padding: 14px 18px; margin: 4px 0 20px; font-size: 14px; line-height: 1.5;
-  }
-  .plan-use { background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
-  .plan-hold { background: var(--gold-soft); border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); }
-  .hit-tag {
-    display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.02em;
-    background: var(--critical); color: #fff; border-radius: 4px; padding: 1px 6px; vertical-align: middle;
-  }
-  .bank-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  .bank-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em;
-    color: var(--ink-secondary); padding: 6px 10px; border-bottom: 1px solid var(--rule); }
-  .bank-table td { padding: 6px 10px; border-bottom: 1px solid var(--rule); }
-  .bank-table td.num, .bank-table th.num { text-align: right; font-family: "IBM Plex Mono", monospace; }
-  .bank-table tr.bank-uncal { opacity: 0.72; }
-  .bank-star { color: var(--gold); cursor: help; font-weight: 700; }
-  .chip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-  .chip-card { border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; }
-  .chip-card-title { font-weight: 700; font-size: 14px; margin-bottom: 8px; }
-  .chip-card-sub { font-weight: 400; color: var(--ink-muted); font-size: 12px; text-transform: none; margin-left: 6px; }
-  .chip-bar-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 12px; font-family: "IBM Plex Mono", monospace; }
-  .chip-bar-label { width: 38px; color: var(--ink-secondary); flex-shrink: 0; }
-  .chip-bar-track { flex: 1; background: var(--rule); border-radius: 4px; height: 10px; overflow: hidden; }
-  .chip-bar-fill { height: 100%; background: var(--ink-muted); border-radius: 4px; }
-  .chip-bar-fill.chip-bar-best { background: var(--gold); }
-  .chip-bar-fill.chip-bar-wc { background: var(--accent); }
-  .chip-bar-value { width: 56px; text-align: right; flex-shrink: 0; }
-  .chip-squad-details { margin-top: 10px; font-size: 12.5px; }
-  .chip-squad-details summary { cursor: pointer; color: var(--accent); font-weight: 600; }
-  .chip-squad-bench { opacity: 0.6; }
-  .price-tag { font-size: 9.5px; vertical-align: middle; cursor: help; }
-  .price-up { color: #16a34a; }
-  .league-tag { font-size: 9.5px; vertical-align: middle; cursor: help; color: var(--ink-muted); font-family: "IBM Plex Mono", monospace; border: 1px solid var(--rule); border-radius: 3px; padding: 0 3px; }
-  .price-down { color: #dc2626; }
-  .transfer-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-  .transfer-option-head { font-size: 12.5px; font-weight: 700; color: var(--ink-secondary); margin: 4px 0; }
-  .transfer-math { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--ink-muted); margin-bottom: 4px; }
-  .transfer-option-ranked { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-
-  /* fixture ticker */
-  .ticker-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 10px; }
-  table.ticker { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 640px; }
-  table.ticker th { text-align: left; padding: 8px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-muted); font-weight: 600; border-bottom: 1px solid var(--border-strong); background: var(--surface); position: sticky; top: 0; }
-  table.ticker td { padding: 6px 8px; border-bottom: 1px solid var(--border); }
-  table.ticker tr:last-child td { border-bottom: none; }
-  table.ticker td.team-cell { font-weight: 600; white-space: nowrap; }
-  .fdr-chip {
-    display: flex; align-items: center; justify-content: center; gap: 4px;
-    height: 28px; border-radius: 6px; font-size: 12px; font-weight: 700; color: #fff;
-    font-family: "IBM Plex Mono", monospace;
-  }
-  .fdr-chip .venue { font-size: 9px; opacity: 0.85; font-weight: 600; }
-
-  .table-toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; align-items: center; }
-  .search-input, .select-input {
-    font-family: "Public Sans", sans-serif; font-size: 13.5px; padding: 8px 12px;
-    border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface-raised); color: var(--ink-primary);
-  }
-  .search-input { flex: 1 1 220px; min-width: 160px; }
-  .search-input:focus, .select-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
-  .table-body-scroll { max-height: 560px; overflow-y: auto; }
-  .row-count { color: var(--ink-muted); font-size: 12.5px; margin-left: auto; }
-
-  /* feature importance */
-  .fi-row { display: grid; grid-template-columns: 150px 1fr 46px; align-items: center; gap: 10px; margin: 7px 0; font-size: 13px; }
-  .fi-label { color: var(--ink-secondary); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fi-bar-track { background: var(--gridline); border-radius: 4px; height: 10px; overflow: hidden; }
-  .fi-bar-fill { height: 100%; background: var(--accent); border-radius: 4px; }
-  .fi-value { font-family: "IBM Plex Mono", monospace; color: var(--ink-muted); font-size: 12px; }
-
-  footer { border-top: 1px solid var(--border); padding-top: 22px; color: var(--ink-muted); font-size: 12.5px; }
-  footer p { margin: 4px 0; max-width: 70ch; }
-  footer a { color: var(--ink-secondary); }
-
-  a { color: inherit; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-  @media (max-width: 640px) {
-    body { font-size: 14px; }
-    .shell { padding: 0 12px 48px; }
-    .topbar-inner { padding: 12px 12px; gap: 8px; }
-    .brand { flex-direction: column; align-items: flex-start; gap: 2px; }
-    .brand h1 { font-size: 21px; }
-    .brand .tagline { font-size: 11.5px; }
-    .meta-line { font-size: 12px; gap: 10px; }
-    .tiles { gap: 8px; margin: 20px 0 28px; }
-    .tile { padding: 12px 14px; }
-    .tile .value { font-size: 24px; }
-    section { margin: 34px 0; }
-    .section-head h2 { font-size: 20px; }
-    .section-intro { font-size: 13px; }
-    .card { padding: 14px 16px; }
-    .gems-layout { gap: 16px; }
-    thead th, tbody td { padding: 7px 9px; }
-    .table-body-scroll { max-height: 440px; }
-    .fdr-chip { height: 24px; font-size: 11px; }
-    .ref-section { padding: 4px 14px; margin: 24px 0; }
-    .ref-section summary h2 { font-size: 16px; }
-    .ref-section .summary-hint { font-size: 12px; }
-  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1512; --surface: #171f1a; --surface-2: #1f2a23; --ink: #e9efe9; --ink-2: #b7c3ba; --muted: #7f8d84; --line: #2b3831;
+  --accent: #3fbf8a; --accent-ink: #0f1512; --accent-soft: #163d2f; --gold: #e0b03a; --gold-soft: #3a3014;
+  --good: #45c27a; --warn: #e2a048; --bad: #e06555; --pitch-a: #1f5e3c; --pitch-b: #1a5335;
+  --fdr-3: #3a443d; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px -16px rgba(0,0,0,.6);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 14px; line-height: 1.45; font-variant-numeric: tabular-nums; }
+a { color: var(--accent); }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; letter-spacing: .01em; }
+h2 { font-size: 22px; font-weight: 700; }
+h3 { font-size: 15px; font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: .06em; }
+.wrap { max-width: 1280px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+/* ---- header */
+.top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.top .wrap { display: flex; align-items: center; gap: 18px; min-height: 56px; flex-wrap: wrap; padding-block: 8px; }
+.brand { font-family: var(--display); font-weight: 700; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+.brand .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); display: inline-block; }
+.nav { display: flex; gap: 2px; flex-wrap: wrap; margin-left: auto; }
+.nav a { text-decoration: none; color: var(--ink-2); font-weight: 500; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
+.nav a:hover, .nav a:focus-visible { background: var(--surface-2); color: var(--ink); outline: none; }
+.gwtag { font-family: var(--display); font-weight: 600; font-size: 14px; padding: 4px 10px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); }
+.deadline { font-size: 12px; color: var(--muted); }
+.deadline b { color: var(--ink); font-weight: 600; }
+/* ---- sections */
+section { padding-block: 28px 8px; }
+.sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+.sec-head p { margin: 0; color: var(--muted); font-size: 13px; max-width: 70ch; }
+.grid { display: grid; gap: 14px; }
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 960px) { .grid-3 { grid-template-columns: 1fr; } .grid-2 { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); min-width: 0; }
+.card.rec { border-color: var(--accent); }
+.card-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.card-title h3 { color: var(--ink); }
+.kicker { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.big { font-family: var(--display); font-weight: 700; font-size: 34px; line-height: 1; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--ink-2); white-space: nowrap; }
+.pill.good { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
+.pill.warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.pill.bad { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.pill.accent { background: var(--accent-soft); color: var(--accent); }
+.pill.gold { background: var(--gold-soft); color: var(--gold); }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.note { font-size: 12.5px; color: var(--ink-2); margin-top: 10px; line-height: 1.5; }
+.move { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.move:first-of-type { border-top: 0; }
+.move .who { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.move .who img { width: 26px; height: 26px; object-fit: contain; }
+.move .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.move .sub { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.move .arrow { color: var(--muted); font-weight: 700; }
+.gain { font-family: var(--display); font-weight: 700; font-size: 26px; }
+.gain.pos { color: var(--good); } .gain.neg { color: var(--bad); }
+.stat-row { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
+.stat { min-width: 90px; }
+.stat .v { font-family: var(--display); font-weight: 700; font-size: 20px; }
+.stat .l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+/* captain rows */
+.cap-row { display: grid; grid-template-columns: 1.2fr 56px 1fr 70px; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.cap-row:first-of-type { border-top: 0; }
+.cap-row .nm { font-weight: 600; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cap-row .nm span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cap-row .pts { font-family: var(--display); font-weight: 700; font-size: 18px; }
+.bar { height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.cbadge { width: 20px; height: 20px; border-radius: 50%; background: var(--gold); color: #fff; font-weight: 700; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+/* chips */
+.chip-line { display: grid; grid-template-columns: 110px 1fr auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.chip-line:first-of-type { border-top: 0; }
+.spark { display: flex; gap: 3px; align-items: flex-end; height: 34px; }
+.spark i { flex: 1; background: var(--surface-2); border-radius: 2px 2px 0 0; min-width: 8px; position: relative; }
+.spark i.best { background: var(--accent); }
+.spark i.now { outline: 2px solid var(--gold); outline-offset: -2px; }
+.spark i b { position: absolute; top: -14px; left: 0; right: 0; text-align: center; font-size: 9px; color: var(--muted); font-weight: 500; }
+/* pitch */
+.pitch { position: relative; border-radius: var(--radius); padding: 16px 8px 10px; background: repeating-linear-gradient(180deg, var(--pitch-a) 0 60px, var(--pitch-b) 60px 120px); border: 1px solid var(--line); }
+.pitch-row { display: flex; justify-content: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+.pcard { width: 108px; background: color-mix(in srgb, var(--surface) 92%, transparent); border-radius: 8px; padding: 6px 6px 7px; text-align: center; position: relative; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+.pcard img { width: 40px; height: 40px; object-fit: contain; }
+.pcard .nm { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pcard .opp { font-size: 10px; padding: 1px 6px; border-radius: 4px; display: inline-block; margin-top: 2px; font-weight: 600; }
+.pcard .pts { font-family: var(--display); font-weight: 700; font-size: 16px; margin-top: 2px; }
+.pcard .c { position: absolute; top: 4px; right: 4px; }
+.pcard .flag { position: absolute; top: 4px; left: 4px; width: 8px; height: 8px; border-radius: 50%; }
+.bench { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.bchip { display: inline-flex; align-items: center; gap: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px 4px 6px; font-size: 12px; }
+.bchip img { width: 20px; height: 20px; object-fit: contain; }
+/* fdr */
+.fdr { display: inline-block; min-width: 42px; text-align: center; padding: 2px 6px; border-radius: 4px; font-size: 11px; font-weight: 600; color: var(--fdr-ink-dark); }
+.fdr-1, .fdr-2 { background: var(--fdr-1); color: var(--fdr-ink-light); } .fdr-2 { background: var(--fdr-2); color: var(--fdr-ink-dark); }
+.fdr-3 { background: var(--fdr-3); } .fdr-4 { background: var(--fdr-4); color: var(--fdr-ink-light); } .fdr-5 { background: var(--fdr-5); color: var(--fdr-ink-light); }
+.fdr-0 { background: var(--surface-2); color: var(--muted); }
+/* tables */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--surface); cursor: pointer; user-select: none; }
+th.num, td.num { text-align: right; }
+th[data-active="1"] { color: var(--accent); }
+tr:hover td { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+td .nm { font-weight: 600; }
+td .sub { color: var(--muted); font-size: 11px; }
+.owned { color: var(--accent); font-weight: 700; font-size: 11px; }
+/* controls */
+.controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.controls input, .controls select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.controls input { min-width: 180px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { font: inherit; font-size: 13px; padding: 7px 12px; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.toggle { font: inherit; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; color: var(--ink-2); }
+/* scoreboard */
+.score-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+@media (max-width: 760px) { .score-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+.tile .v { font-family: var(--display); font-weight: 700; font-size: 26px; }
+.tile .l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+.legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+svg text { font-family: var(--body); fill: var(--muted); font-size: 11px; }
+/* details */
+details { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 0 16px; margin-top: 10px; }
+details summary { cursor: pointer; padding: 12px 0; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 10px; }
+details summary::before { content: "▸"; color: var(--muted); font-size: 12px; transition: transform .15s; }
+details[open] summary::before { transform: rotate(90deg); }
+details > div { padding-bottom: 14px; }
+.exp { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 10px 0 4px; }
+@media (max-width: 760px) { .exp { grid-template-columns: 1fr; } }
+.why-row { display: grid; grid-template-columns: 150px 1fr; gap: 8px; align-items: center; font-size: 12px; padding: 2px 0; }
+.why-row .track { position: relative; height: 10px; background: var(--surface-2); border-radius: 4px; }
+.why-row .track i { position: absolute; top: 0; height: 100%; border-radius: 4px; }
+.fixrun { display: inline-flex; gap: 3px; }
+footer { padding-block: 30px 40px; color: var(--muted); font-size: 12px; }
+footer p { max-width: 90ch; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.hidden { display: none !important; }
 </style>
 </head>
 <body>
+<header class="top"><div class="wrap">
+  <div class="brand"><span class="dot"></span>Scouting Report</div>
+  <span class="gwtag" id="gwtag">GW</span>
+  <span class="deadline" id="deadline"></span>
+  <nav class="nav">
+    <a href="#decide">This week</a><a href="#lineup">Lineup</a><a href="#targets">Targets</a><a href="#radar">Elite radar</a><a href="#score">Scoreboard</a><a href="#matches">Matches</a><a href="#method">Method</a>
+  </nav>
+</div></header>
 
-<div class="topbar">
-  <div class="topbar-inner">
-    <div class="brand">
-      <h1>Scouting Report</h1>
-      <span class="tagline">Underlying-quality picks, before the price catches up</span>
-    </div>
-    <div class="meta-line" id="meta-line"></div>
-  </div>
-</div>
-
-<div class="shell">
-
-  <div class="tiles" id="tiles"></div>
-
-  <section id="my-team-section">
-    <div class="section-head"><h2>My Team</h2></div>
-    <p class="section-intro" id="my-team-intro"></p>
-    <div id="my-team-content"></div>
+<main class="wrap">
+  <section id="decide">
+    <div class="sec-head"><h2>This week</h2><p id="decide-intro"></p></div>
+    <div class="grid grid-3" id="decision-cards"></div>
+    <div id="transfer-detail"></div>
   </section>
 
-  <section id="team-section">
-    <div class="section-head"><h2>Model's Benchmark Pick</h2></div>
-    <p class="section-intro" id="team-intro"></p>
-    <div id="team-content"></div>
-  </section>
-
-  <section id="gems-section">
-    <div class="section-head">
-      <h2>Hidden Gems</h2>
-    </div>
-    <p class="section-intro">
-      Players the model rates well above what they've actually returned in points recently, based on
-      underlying process — team &amp; opponent xG form, expected goals/assists, minutes trend — filtered to
-      under 10% ownership. The gap is a "should be delivering soon" signal, not a guarantee.
-    </p>
-    <div class="chip-row" id="position-filter"></div>
-    <div class="gems-layout">
-      <div class="card">
-        <h3>Predicted points vs. ownership</h3>
-        <div id="scatter-wrap"></div>
-      </div>
-      <div class="card">
-        <h3>Top gems this gameweek</h3>
-        <div class="table-scroll">
-          <table id="gems-table">
-            <thead><tr>
-              <th>Player</th><th>Pos</th><th>H/A</th><th class="num">Owned</th><th class="num">Actual</th><th class="num">Pred.</th><th class="num">Gap</th>
-            </tr></thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </div>
+  <section id="lineup">
+    <div class="sec-head"><h2>Lineup</h2><p>The XI and captain that maximise this gameweek only. Bench in autosub order. Dot = fitness flag.</p></div>
+    <div class="grid grid-2" style="grid-template-columns: 2fr 1fr;">
+      <div><div class="pitch" id="pitch"></div><div class="bench" id="bench"></div></div>
+      <div class="card" id="squad-notes"></div>
     </div>
   </section>
 
-  <section id="predictions-section">
-    <div class="section-head">
-      <h2>Full Predictions</h2>
+  <section id="targets">
+    <div class="sec-head"><h2>Targets</h2><p>Every player the model prices, with the three other views that matter: the bookmakers, the elite managers, and the track record. Click a row for the why.</p></div>
+    <div class="controls">
+      <input id="q" type="search" placeholder="Search player or club" aria-label="Search">
+      <div class="seg" id="pos-seg" role="group" aria-label="Position"></div>
+      <div class="seg" id="hz-seg" role="group" aria-label="Horizon"><button data-h="1" aria-pressed="true">Next GW</button><button data-h="5">Next 5 GWs</button></div>
+      <select id="maxcost" aria-label="Max price"></select>
+      <label class="toggle"><input type="checkbox" id="hide-owned"> hide my players</label>
+      <label class="toggle"><input type="checkbox" id="only-starters" checked> regulars only</label>
     </div>
-    <p class="section-intro">Every player with a scheduled fixture, ranked by predicted points. Search, filter, sort, and pick how far ahead to look. "Range" is an 80% confidence interval from a separately-trained model, not a guess — a tight range means nailed-on, a wide one means boom-or-bust. Click "Why" on any row to see exactly which inputs drove that prediction up or down.</p>
-    <div class="table-toolbar">
-      <input class="search-input" id="search" type="text" placeholder="Search player or team…" />
-      <select class="select-input" id="filter-position">
-        <option value="">All positions</option>
-        <option value="GK">GK</option>
-        <option value="DEF">DEF</option>
-        <option value="MID">MID</option>
-        <option value="FWD">FWD</option>
-      </select>
-      <select class="select-input" id="filter-horizon"></select>
-      <span class="row-count" id="row-count"></span>
-    </div>
-    <div class="table-scroll table-body-scroll">
-      <table id="full-table">
-        <thead><tr>
-          <th data-key="web_name">Player</th>
-          <th data-key="team_name">Team</th>
-          <th data-key="position">Pos</th>
-          <th>H/A</th>
-          <th class="num" data-key="now_cost">Cost</th>
-          <th class="num" data-key="ownership_pct">Owned %</th>
-          <th class="num" data-key="season_points">Actual Pts</th>
-          <th class="num" data-key="_predShown" id="pred-col-header">Pred. Pts</th>
-          <th class="num" data-key="_tier" title="Players within one noise unit of each other are the same tier -- the model's week-to-week prediction noise is about 1 point per gameweek, so a 0.3-point gap is not a decision">Tier</th>
-          <th class="num" title="80% confidence interval from a separately-trained quantile model">Range</th>
-          <th class="num" data-key="points_per_million">Pts/£m</th>
-          <th class="num" data-key="underperformance_gap">Gap</th>
-          <th class="num" data-key="goals_vs_npxg90">Finishing</th>
-          <th class="num" data-key="difficulty">FDR</th>
-          <th>Why</th>
-        </tr></thead>
-        <tbody></tbody>
-      </table>
+    <div class="tbl-wrap"><table id="targets-table"><thead></thead><tbody></tbody></table></div>
+    <p class="small muted" style="margin-top:8px;">Regulars = averaging 60+ minutes. Elite interest = chance the top-tier managers buy him this week (a model of their behaviour). Market = bookmakers' chance to score, margin removed. Tier groups players the model cannot separate: within a tier, prefer the one the other views like.</p>
+  </section>
+
+  <section id="radar">
+    <div class="sec-head"><h2>Elite radar</h2><p id="radar-intro"></p></div>
+    <div class="tbl-wrap"><table id="radar-table"><thead><tr><th>Player</th><th>Pos</th><th class="num">Price</th><th class="num">Owned</th><th class="num">Flow</th><th class="num">Pts last 3</th><th class="num">xGI last 3</th><th class="num">BPS last 3</th><th class="num">Model rank</th><th class="num">Elite interest</th><th>First wave</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section id="score">
+    <div class="sec-head"><h2>Scoreboard</h2><p>The only score that matters from here: points against the game average, week by week and over the last five. Then whether the model is earning its keep.</p></div>
+    <div class="score-tiles" id="score-tiles"></div>
+    <div class="card"><div id="score-chart"></div><div class="legend" id="score-legend"></div></div>
+    <div class="grid grid-2" style="margin-top:14px;">
+      <div class="card" id="model-health"></div>
+      <div class="card" id="benchmark"></div>
     </div>
   </section>
 
-  <details class="ref-section" id="match-outlook-section">
-    <summary><h2>Match Outlook</h2><span class="summary-hint">Win / draw / loss, expected goals and clean-sheet odds for every fixture</span></summary>
-    <p class="section-intro" id="match-outlook-intro"></p>
-    <div class="chip-row" id="match-outlook-weeks"></div>
-    <div class="ticker-scroll">
-      <table class="ticker" id="match-outlook">
-        <thead><tr><th>Fixture</th><th class="num">Home</th><th class="num">Draw</th><th class="num">Away</th><th class="num">xG</th><th>Likely score</th><th class="num">Over 2.5</th><th class="num">Home CS</th><th class="num">Away CS</th></tr></thead>
-        <tbody></tbody>
-      </table>
+  <section id="matches">
+    <div class="sec-head"><h2>Matches</h2><p id="matches-intro"></p></div>
+    <div class="controls"><div class="seg" id="league-seg"></div><div class="seg" id="week-seg"></div></div>
+    <div class="tbl-wrap"><table id="match-table"><thead><tr><th>Fixture</th><th class="num">Home</th><th class="num">Draw</th><th class="num">Away</th><th class="num">xG</th><th class="num">Over 2.5</th><th class="num">Home CS</th><th class="num">Away CS</th></tr></thead><tbody></tbody></table></div>
+    <details style="margin-top:14px;"><summary>Fixture run, next 5 gameweeks</summary><div><div class="tbl-wrap"><table id="ticker"><thead></thead><tbody></tbody></table></div></div></details>
+  </section>
+
+  <section id="method">
+    <div class="sec-head"><h2>Method</h2><p>What this page is built on, and what it has been shown to do.</p></div>
+    <div class="grid grid-2">
+      <div class="card" id="method-notes"></div>
+      <div class="card" id="features"></div>
     </div>
-  </details>
-
-  <details class="ref-section" id="elite-radar-section">
-    <summary><h2>Elite Radar</h2><span class="summary-hint">Who the top-tier managers look likely to buy this week, and the first-wave screen</span></summary>
-    <p class="section-intro" id="elite-radar-intro"></p>
-    <div class="ticker-scroll">
-      <table class="ticker" id="elite-radar">
-        <thead><tr><th>Player</th><th>Pos</th><th class="num">Price</th><th class="num">Owned</th><th class="num">Flow last wk</th><th class="num">Pts last 3</th><th class="num">xGI last 3</th><th class="num">BPS last 3</th><th class="num">Model rank</th><th class="num">Elite interest</th><th>First wave</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </details>
-
-  <details class="ref-section">
-    <summary><h2>Fixture Ticker</h2><span class="summary-hint">Which clubs have a good run coming up</span></summary>
-    <p class="section-intro">Every club's next 5 gameweeks at a glance — green is easy, red is hard, per FPL's own difficulty rating. Useful for timing transfers around a good or bad run, rather than picking one player at a time.</p>
-    <div class="ticker-scroll">
-      <table class="ticker" id="fixture-ticker">
-        <thead><tr><th>Team</th><th>GW+1</th><th>GW+2</th><th>GW+3</th><th>GW+4</th><th>GW+5</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-  </details>
-
-  <details class="ref-section">
-    <summary><h2>Model Insights</h2><span class="summary-hint">What the model actually weighs, by position</span></summary>
-    <p class="section-intro">Each position is scored by its own model, trained only on that position's history -- a defender's model never sees a forward's rows. What each one actually weighs, by share of prediction-error reduction:</p>
-    <div class="chip-row" id="fi-position-filter"></div>
-    <div class="card" id="fi-card"></div>
-  </details>
-
-  <footer>
-    <p><strong>Sources:</strong> Official FPL API (live), Understat (team &amp; player xG form), and the <a href="https://github.com/vaastav/Fantasy-Premier-League" target="_blank" rel="noopener">vaastav/Fantasy-Premier-League</a> archive for prior-season training data.</p>
-    <p>Model: LightGBM gradient-boosted trees, trained on lagged pre-match rolling form (not same-match actuals, to avoid leaking the label into its own features).</p>
-    <p id="footer-generated"></p>
-  </footer>
-
-</div>
-
-<div id="scatter-tooltip"></div>
+  </section>
+</main>
+<footer class="wrap"><p id="foot"></p></footer>
 
 <script>
 const PLAYERS = __PLAYERS_JSON__;
@@ -597,892 +270,307 @@ const MY_TEAM = __MY_TEAM_JSON__;
 const MATCHES = __MATCHES_JSON__;
 const LEAGUE_MATCHES = __LEAGUES_JSON__;
 const ELITE = __ELITE_JSON__;
+const SCORECARD = __SCORECARD_JSON__;
 
-function fmt(n, d = 1) { return (typeof n === "number" && !isNaN(n)) ? n.toFixed(d) : "–"; }
-function fmtCost(c) { return "£" + (c / 10).toFixed(1) + "m"; }
-function esc(s) { return String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m])); }
+// ---------- helpers
+const num = v => (typeof v === "number" && !Number.isNaN(v)) ? v : null;
+const fmt = (v, d = 1) => { const n = num(v); return n === null ? "–" : n.toFixed(d); };
+const pct = (v, d = 0) => { const n = num(v); return n === null ? "–" : (100 * n).toFixed(d) + "%"; };
+const cost = c => { const n = num(c); return n === null ? "–" : "£" + (n / 10).toFixed(1) + "m"; };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const shirt = code => code ? `<img src="https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${code}-110.png" alt="" loading="lazy">` : "";
+const signed = (v, d = 1) => { const n = num(v); return n === null ? "–" : (n > 0 ? "+" : "") + n.toFixed(d); };
+const fdrChip = (p) => p.is_blank ? `<span class="fdr fdr-0">–</span>` : `<span class="fdr fdr-${p.difficulty || 3}" title="${esc(p.opponent_name || "")}">${esc(p.opponent_short_name || "?")} ${p.was_home ? "H" : "A"}</span>`;
+const store = { get(k, d) { try { const v = localStorage.getItem("sr2." + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem("sr2." + k, JSON.stringify(v)); } catch {} } };
+const POS_ORDER = { GK: 0, DEF: 1, MID: 2, FWD: 3 };
+const byId = {}; for (const p of PLAYERS) (byId[p.id] ||= []).push(p);
+const nextRow = id => (byId[id] || []).find(p => p.weeks_ahead === 1 && !p.is_blank) || (byId[id] || [])[0];
+const ownedIds = new Set((MY_TEAM?.current_squad || []).map(p => p.id));
+const gw = META.next_event;
 
-const STATUS_LABELS = { d: "Doubtful", i: "Injured", s: "Suspended", u: "Unavailable", n: "Not eligible" };
-function statusBadge(p) {
-  if (!p.status || p.status === "a") return "";
-  const label = STATUS_LABELS[p.status] || "Doubtful";
-  const pct = p.chance_of_playing_next_round;
-  const title = pct !== null && pct !== undefined ? `${label} — ${pct}% chance of playing` : label;
-  const color = p.status === "d" ? "var(--gold)" : "var(--critical)";
-  return ` <span title="${esc(title)}" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${color};margin-left:3px;vertical-align:middle;"></span>`;
-}
-
-// minutes_sd needs at least 2 games played to mean anything -- early season this will mostly
-// read 0 for everyone, which is correct (not enough data yet), not a bug.
-const ROTATION_RISK_THRESHOLD = 20;
-function rotationBadge(p) {
-  if (!(p.minutes_sd > ROTATION_RISK_THRESHOLD)) return "";
-  return ` <span class="badge-icon" title="Rotation risk — minutes have varied by around ±${Math.round(p.minutes_sd)} min over recent games">🔄</span>`;
-}
-
-// Flags players averaging under 60 min/game over their recent history -- distinct from rotation
-// risk (which flags high variance, not low average): this catches a squad player who reliably
-// gets limited game time every week, not just someone whose minutes swing unpredictably.
-const LOW_MINUTES_THRESHOLD = 60;
-function lowMinutesBadge(p) {
-  if (!(p.minutes > 0 && p.minutes < LOW_MINUTES_THRESHOLD)) return "";
-  return ` <span class="badge-icon" title="Averaging ${Math.round(p.minutes)} min/game over recent fixtures">🪑</span>`;
-}
-
-function haPill(p) {
-  if (p.is_blank) return `<span class="ha-pill" title="No fixture this gameweek">–</span>`;
-  return `<span class="ha-pill${p.was_home ? " home" : ""}">${p.was_home ? "H" : "A"}</span>`;
-}
-
-// Second (or later) row for a player with a double gameweek -- distinguishes it from a genuinely
-// duplicate-looking row, since the table doesn't otherwise show an opponent name.
-function dgwBadge(p) {
-  if (p.is_blank || !p.fixture_index) return "";
-  return ` <span class="badge-icon" title="Double gameweek — fixture ${p.fixture_index + 1}">2️⃣</span>`;
-}
-function blankBadge(p) {
-  if (!p.is_blank) return "";
-  return ` <span class="badge-icon" title="No fixture this gameweek">🚫</span>`;
-}
-
-function luckCell(p) {
-  const v = p.goals_vs_npxg90;
-  if (Math.abs(v) < 0.05) return fmt(v, 2);
-  const cls = v < 0 ? "luck-due" : "luck-hot";
-  const title = v < 0 ? "Scoring less than their chances suggest -- due a goal" : "Scoring more than their chances suggest -- may cool off";
-  return `<span class="${cls}" title="${title}">${v > 0 ? "+" : ""}${fmt(v, 2)}</span>`;
-}
-
-function difficultyChip(difficulty, wasHome) {
-  if (difficulty == null) return "";
-  return `<div class="fdr-chip" style="background:var(--diff-${difficulty})">${difficulty}<span class="venue">${wasHome ? "H" : "A"}</span></div>`;
-}
-
-// ---------- persisted filter state ----------
-function loadState(key, fallback) {
-  try {
-    const v = localStorage.getItem("scoutingReport." + key);
-    return v === null ? fallback : JSON.parse(v);
-  } catch { return fallback; }
-}
-function saveState(key, value) {
-  try { localStorage.setItem("scoutingReport." + key, JSON.stringify(value)); } catch {}
-}
-
-// ---------- header meta ----------
-(function renderMeta() {
-  const genDate = new Date(META.generated_at);
-  document.getElementById("meta-line").innerHTML =
-    `<span>Gameweek <strong>${META.next_event ?? "–"}</strong></span>` +
-    `<span>Updated <strong>${genDate.toLocaleDateString(undefined, {month: "short", day: "numeric"})} ${genDate.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"})}</strong></span>`;
-  document.getElementById("footer-generated").textContent =
-    `Data generated ${genDate.toLocaleString(undefined, {dateStyle: "long", timeStyle: "short"})}.`;
+// ---------- header
+document.getElementById("gwtag").textContent = `GW${gw}`;
+(function deadline() {
+  const el = document.getElementById("deadline");
+  const gen = META.generated_at ? new Date(META.generated_at) : null;
+  const dl = META.deadline_time ? new Date(META.deadline_time) : null;
+  const parts = [];
+  if (dl) {
+    const ms = dl - Date.now();
+    const when = dl.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    parts.push(ms > 0 ? `Deadline <b>${when}</b> (${ms > 36e5 * 48 ? Math.round(ms / 864e5) + " days" : Math.round(ms / 36e5) + " hours"} away)` : `Deadline passed <b>${when}</b>`);
+  }
+  if (gen) parts.push(`data ${gen.toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`);
+  el.innerHTML = parts.join(" · ");
 })();
 
-// ---------- stat tiles ----------
-(function renderTiles() {
-  const topScorer = PLAYERS.filter(p => p.weeks_ahead === 1).sort((a, b) => b.predicted_points - a.predicted_points)[0];
-  const tiles = [
-    { label: "Next Gameweek", value: "GW " + (META.next_event ?? "–"), sub: `${META.predicted_players} players modeled` },
-    { label: "Hidden Gems Found", value: META.gems_found, sub: "under 10% owned", gold: true },
-    { label: "Top Predicted Score", value: fmt(topScorer.predicted_points), sub: `${topScorer.web_name} (${topScorer.team_name})` },
-    { label: "Training Rows", value: META.training_rows_total.toLocaleString(), sub: `${META.training_rows_current_season} this season + ${META.training_rows_archive.toLocaleString()} archive` },
+// ---------- this week
+(function decide() {
+  const intro = document.getElementById("decide-intro");
+  const cards = document.getElementById("decision-cards");
+  const detail = document.getElementById("transfer-detail");
+  if (!MY_TEAM) { intro.textContent = "No team linked."; return; }
+  const T = MY_TEAM;
+  intro.textContent = `Going into GW${T.upcoming_event} with ${T.free_transfers} free transfer${T.free_transfers === 1 ? "" : "s"}, £${fmt(T.bank)}m in the bank, squad worth £${fmt(T.squad_selling_value)}m to sell. Gains are over the next ${T.horizon_gameweeks} gameweeks, discounted by what last season's replay showed actually lands.`;
+
+  // transfers card
+  const plan = T.recommended_plan;
+  const hold = !T.recommended_transfers || !plan;
+  const movesHtml = (outs, ins) => outs.map((o, i) => { const n = ins[i] || {}; const ro = nextRow(o.id) || o, ri = nextRow(n.id) || n;
+    return `<div class="move"><div class="who">${shirt(ro.team_code)}<div><div class="name">${esc(o.web_name)}</div><div class="sub">${cost(o.now_cost)} · PPG ${fmt(ro.season_ppg)}</div></div></div><div class="arrow">→</div><div class="who">${shirt(ri.team_code)}<div><div class="name">${esc(n.web_name)}</div><div class="sub">${cost(n.now_cost)} · PPG ${fmt(ri.season_ppg)}${num(ri.elite_interest) !== null ? " · elite " + pct(ri.elite_interest) : ""}${num(n.league_ownership_pct) !== null ? " · " + fmt(n.league_ownership_pct, 0) + "% of rivals" : ""}</div></div></div></div>`; }).join("");
+  let tcard;
+  if (hold) {
+    tcard = `<div class="card rec"><div class="card-title"><h3>Transfers</h3><span class="pill accent">Hold</span></div><div class="big">Bank it</div><div class="note">Nothing beats the current squad by enough to act. Next week you would have ${T.next_week_free_transfers_if_hold} free transfer${T.next_week_free_transfers_if_hold === 1 ? "" : "s"}.${T.hit_rejected_as_marginal ? " A hit was on the table but inside the noise." : ""}</div></div>`;
+  } else {
+    const hit = plan.hit_cost ? `<span class="pill warn">−${plan.hit_cost} hit</span>` : `<span class="pill good">free</span>`;
+    tcard = `<div class="card rec"><div class="card-title"><h3>Transfers</h3>${hit}</div>
+      <div style="display:flex;align-items:baseline;gap:10px;"><span class="gain ${plan.net_gain >= 0 ? "pos" : "neg"}">${signed(plan.net_gain)}</span><span class="small muted">net over ${T.horizon_gameweeks} GWs${plan.wait_weeks ? `, after banking ${plan.wait_weeks} week${plan.wait_weeks > 1 ? "s" : ""}` : ""}</span></div>
+      ${movesHtml(plan.transfers_out, plan.transfers_in)}
+      <div class="note">Raw ${signed(plan.raw_gain)} → ${signed(plan.expected_gain)} after the ${Math.round(100 * (1 - plan.shrinkage_applied))}% discount${plan.hit_cost ? ` − ${plan.hit_cost} hit` : ""}.${T.held_for_stability ? " Held from an earlier run this week for stability." : ""}</div>
+      ${T.unlocked_alternative ? `<div class="note"><span class="pill warn">Flag</span> Selling a recent buy would do better: ${esc(T.unlocked_alternative.transfers_out.join(", "))} → ${esc(T.unlocked_alternative.transfers_in.join(", "))}, net ${signed(T.unlocked_alternative.net_gain)}. Protection is a churn guard, not a verdict.</div>` : ""}
+    </div>`;
+  }
+
+  // captain card
+  const starters = (T.current_squad || []).filter(p => p.is_starter);
+  const rec = T.captain_recommendation;
+  const cands = starters.slice().sort((a, b) => b.predicted_points - a.predicted_points).slice(0, 4);
+  const maxHaul = Math.max(...cands.map(p => num(p.haul_prob) || 0), 0.05);
+  const capRows = cands.map(p => `<div class="cap-row"><div class="nm">${rec && p.id === rec.chosen_id ? '<span class="cbadge">C</span>' : ""}<span>${esc(p.web_name)}</span><span class="small muted">${esc(p.opponent_short_name || "")} ${p.was_home ? "H" : "A"}</span></div><div class="pts">${fmt(p.predicted_points)}</div><div><div class="bar" title="chance of 8+"><i style="width:${Math.max(2, 100 * (num(p.haul_prob) || 0) / maxHaul)}%"></i></div><div class="small muted">${pct(p.haul_prob)} haul · ${fmt(p.ownership_pct)}% owned</div></div><div class="small" style="text-align:right">${num(p.p_goal_market) !== null ? `<b>${pct(p.p_goal_market)}</b><br><span class="muted">market</span>` : ""}</div></div>`).join("");
+  const ccard = `<div class="card"><div class="card-title"><h3>Captain</h3>${rec ? `<span class="pill gold">${esc(rec.chosen_name)}</span>` : ""}</div>${capRows}<div class="note">${esc(rec ? rec.reason : "")}</div>${(T.discount_notes || []).map(n => `<div class="note">${esc(n.note)}</div>`).join("")}</div>`;
+
+  // chips card
+  const fs = T.first_set_chips || [];
+  const ct = T.chip_timing || {};
+  const chipLines = fs.map(a => { const vals = a.weeks.map(w => w.value); const mx = Math.max(...vals, 0.1);
+    const spark = `<div class="spark">${a.weeks.map(w => `<i class="${w.event === a.best_event ? "best" : ""} ${w.event === T.upcoming_event ? "now" : ""}" style="height:${Math.max(8, 100 * w.value / mx)}%" title="GW${w.event}: ${fmt(w.value)}"><b>${w.event}</b></i>`).join("")}</div>`;
+    const cls = /PLAY/.test(a.action) ? "good" : "accent";
+    return `<div class="chip-line"><div><div style="font-weight:600">${esc(a.label)}</div><div class="small muted">best GW${a.best_event} = ${fmt(a.best_value)}${a.extra ? " (" + esc(a.extra) + ")" : ""}</div></div>${spark}<span class="pill ${cls}">${esc(a.action)}</span></div>`; }).join("");
+  const used = (T.chips_used || []).map(c => `${({wildcard:"Wildcard",freehit:"Free Hit",bboost:"Bench Boost","3xc":"Triple Captain"})[c.name] || c.name} GW${c.event}`).join(", ");
+  const wc = ct.wildcard_now;
+  const chcard = `<div class="card"><div class="card-title"><h3>Chips</h3><span class="pill">first set expires GW19</span></div>${chipLines || '<div class="note">No first-set chips left.</div>'}<div class="note">${fs.length ? fs.map(a => a.reason).filter((v, i, arr) => arr.indexOf(v) === i).map(esc).join(" ") : ""}${used ? ` Used: ${esc(used)}.` : ""}${wc ? ` A wildcard now would be worth ${signed(wc.gap)} over ${wc.weeks_remaining} weeks (${signed(wc.gap_per_week)}/wk)${ct.wildcard_gap_fading ? ", and that gap is fading" : ""}.` : ""}</div></div>`;
+  cards.innerHTML = tcard + ccard + chcard;
+
+  // detail: every option, banking table, wildcard squads
+  const keys = Object.keys(T.transfer_scenarios || {}).map(Number).sort((a, b) => a - b);
+  const optionRows = keys.map(n => { const opts = T.transfer_scenarios[String(n)] || []; const hitN = n > T.free_transfers ? (n - T.free_transfers) * 4 : 0;
+    return `<h3 style="margin:12px 0 6px">${n} transfer${n > 1 ? "s" : ""}${hitN ? ` <span class="pill warn">−${hitN} hit</span>` : ""}</h3>` + (opts.length ? `<div class="tbl-wrap"><table><thead><tr><th>Move</th><th class="num">Raw</th><th class="num">Discounted</th><th class="num">Net</th></tr></thead><tbody>${opts.map(s => `<tr><td style="white-space:normal">${s.transfers_out.map((o, i) => { const ri = nextRow(s.transfers_in[i]?.id) || {}; return `${esc(o.web_name)} → <b>${esc(s.transfers_in[i]?.web_name)}</b><span class="sub"> PPG ${fmt(ri.season_ppg)}${num(ri.elite_interest) !== null ? ", elite " + pct(ri.elite_interest) : ""}${num(s.transfers_in[i]?.league_ownership_pct) !== null ? ", " + fmt(s.transfers_in[i].league_ownership_pct, 0) + "% rivals" : ""}</span>`; }).join("<br>")}</td><td class="num">${signed(s.raw_gain)}</td><td class="num">${signed(s.expected_gain)}</td><td class="num" style="color:${s.net_gain > 0 ? "var(--good)" : "var(--bad)"};font-weight:700">${signed(s.net_gain)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="small muted">No change beats the current squad.</div>`); }).join("");
+  const bank = (T.bank_plans || []).slice(0, 8);
+  const bankRows = bank.map(p => `<tr style="${p.calibrated ? "" : "opacity:.7"}"><td>${p.wait_weeks ? `Bank ${p.wait_weeks} wk` : "Act now"}, ${p.transfers} w/ ${p.free_transfers_then} free</td><td style="white-space:normal">${p.transfers_out.map((o, i) => `${esc(o.web_name)} → ${esc(p.transfers_in[i]?.web_name)}`).join(", ")}</td><td class="num">${signed(p.raw_gain)}</td><td class="num">${signed(p.expected_gain)}</td><td class="num">${p.hit_cost || 0}</td><td class="num" style="font-weight:700;color:${p.net_gain > 0 ? "var(--good)" : "var(--bad)"}">${signed(p.net_gain)}</td></tr>`).join("");
+  const wcOpts = (ct.wildcard_now_options || []).slice(0, 4);
+  const wcHtml = wcOpts.map((o, i) => { const sq = o.squad.slice().sort((a, b) => (b.is_starter - a.is_starter) || (POS_ORDER[a.position] - POS_ORDER[b.position]) || (b.predicted_points - a.predicted_points));
+    return `<details${i === 0 ? " open" : ""}><summary>Wildcard squad ${i + 1} · ${fmt(o.true_total)} pts over the window</summary><div><div class="bench">${sq.map(p => `<span class="bchip" style="${p.is_starter ? "" : "opacity:.65"}">${shirt(p.team_code)}${esc(p.web_name)} <span class="muted">${esc(p.position)} ${cost(p.now_cost)}</span></span>`).join("")}</div></div></details>`; }).join("");
+  detail.innerHTML = `<details><summary>All transfer options, banking and wildcard squads</summary><div>${optionRows}
+    <h3 style="margin:16px 0 6px">Use them or bank them</h3><div class="tbl-wrap"><table><thead><tr><th>Plan</th><th>Moves</th><th class="num">Raw</th><th class="num">Discounted</th><th class="num">Hit</th><th class="num">Net</th></tr></thead><tbody>${bankRows}</tbody></table></div>
+    <p class="small muted">Every plan is scored as extra points over the same ${T.horizon_gameweeks} gameweeks, so waiting is charged for the week of gain it costs.${T.hold_uncalibrated ? " Banked plans (faded) are not yet calibrated." : ""}</p>
+    ${wcHtml ? `<h3 style="margin:16px 0 6px">If you wildcarded now</h3>${wcHtml}` : ""}</div></details>`;
+})();
+
+// ---------- lineup
+(function lineup() {
+  const pitch = document.getElementById("pitch"), bench = document.getElementById("bench"), notes = document.getElementById("squad-notes");
+  if (!MY_TEAM) { pitch.innerHTML = ""; return; }
+  const squad = MY_TEAM.current_squad || [];
+  const starters = squad.filter(p => p.is_starter), subs = squad.filter(p => !p.is_starter).sort((a, b) => b.predicted_points - a.predicted_points);
+  const rows = ["GK", "DEF", "MID", "FWD"].map(pos => starters.filter(p => p.position === pos).sort((a, b) => b.predicted_points - a.predicted_points));
+  const flag = p => p.status && p.status !== "a" ? `<span class="flag" style="background:${p.status === "d" ? "var(--warn)" : "var(--bad)"}" title="${esc(p.status)} ${p.chance_of_playing_next_round ?? ""}%"></span>` : "";
+  pitch.innerHTML = rows.map(r => `<div class="pitch-row">${r.map(p => `<div class="pcard">${flag(nextRow(p.id) || p)}${p.is_captain ? '<span class="cbadge c">C</span>' : ""}${shirt(p.team_code)}<div class="nm">${esc(p.web_name)}</div><span class="opp fdr fdr-${p.difficulty || 3}">${esc(p.opponent_short_name || "")} ${p.was_home ? "H" : "A"}</span><div class="pts">${fmt(p.predicted_points)}</div></div>`).join("")}</div>`).join("");
+  bench.innerHTML = subs.map((p, i) => `<span class="bchip">${shirt(p.team_code)}<b>${i + 1}</b> ${esc(p.web_name)} <span class="muted">${fmt(p.predicted_points)}</span></span>`).join("");
+  const xi = starters.reduce((a, p) => a + (num(p.predicted_points) || 0), 0);
+  const cap = starters.find(p => p.is_captain);
+  const weak = starters.filter(p => (num(p.predicted_points) || 0) < 3).map(p => p.web_name);
+  const falling = squad.filter(p => p.price_pressure && p.price_pressure.direction === "falling").map(p => p.web_name);
+  const rising = squad.filter(p => p.price_pressure && p.price_pressure.direction === "rising").map(p => p.web_name);
+  notes.innerHTML = `<div class="kicker">This gameweek</div><div class="big">${fmt(xi + (cap ? num(cap.predicted_points) || 0 : 0))}</div><div class="small muted">XI + captain, model expectation</div>
+    <div class="stat-row"><div class="stat"><div class="v">${fmt(MY_TEAM.rating_pct, 0)}%</div><div class="l">of best possible</div></div><div class="stat"><div class="v">${squad.filter(p => (num(nextRow(p.id)?.minutes) || 0) >= 60).length}/15</div><div class="l">nailed</div></div><div class="stat"><div class="v">${squad.filter(p => (num(p.now_cost) || 0) >= 95).length}</div><div class="l">premiums</div></div></div>
+    ${weak.length ? `<div class="note"><span class="pill warn">weak</span> ${esc(weak.join(", "))} expected under 3.</div>` : ""}
+    ${falling.length ? `<div class="note"><span class="pill bad">price</span> likely to fall: ${esc(falling.join(", "))}.</div>` : ""}
+    ${rising.length ? `<div class="note"><span class="pill good">price</span> likely to rise: ${esc(rising.join(", "))}.</div>` : ""}
+    ${(MY_TEAM.protected_recent_buys || []).length ? `<div class="note muted">Recent buys not offered for sale this week: ${esc(MY_TEAM.protected_recent_buys.join(", "))}.</div>` : ""}`;
+})();
+
+// ---------- targets
+(function targets() {
+  const posSeg = document.getElementById("pos-seg"), hzSeg = document.getElementById("hz-seg"), q = document.getElementById("q"), maxcost = document.getElementById("maxcost");
+  const hideOwned = document.getElementById("hide-owned"), onlyStarters = document.getElementById("only-starters");
+  const thead = document.querySelector("#targets-table thead"), tbody = document.querySelector("#targets-table tbody");
+  const state = { pos: store.get("pos", "ALL"), h: store.get("h", 1), q: "", max: store.get("max", 999), sort: store.get("sort", "shown"), dir: store.get("dir", -1), hide: store.get("hide", false), starters: store.get("starters", true), open: null };
+  posSeg.innerHTML = ["ALL", "GK", "DEF", "MID", "FWD"].map(p => `<button data-p="${p}" aria-pressed="${state.pos === p}">${p === "ALL" ? "All" : p}</button>`).join("");
+  maxcost.innerHTML = `<option value="999">Any price</option>` + [45, 50, 55, 60, 65, 70, 75, 80, 90, 100, 120].map(c => `<option value="${c}" ${state.max === c ? "selected" : ""}>≤ ${cost(c)}</option>`).join("");
+  hideOwned.checked = state.hide; onlyStarters.checked = state.starters;
+  hzSeg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.h) === state.h)));
+  const cols = [
+    { k: "web_name", l: "Player", s: true }, { k: "position", l: "Pos" }, { k: "now_cost", l: "Price", n: true }, { k: "ownership_pct", l: "Owned", n: true },
+    { k: "shown", l: "Model", n: true }, { k: "tier", l: "Tier", n: true }, { k: "haul_prob", l: "Haul", n: true }, { k: "season_ppg", l: "PPG", n: true },
+    { k: "p_goal_market", l: "Market", n: true }, { k: "elite_interest", l: "Elite", n: true }, { k: "fix", l: "Next 3" },
   ];
-  document.getElementById("tiles").innerHTML = tiles.map(t => `
-    <div class="tile${t.gold ? " gold" : ""}">
-      <div class="label">${t.label}</div>
-      <div class="value mono">${t.value}</div>
-      <div class="sub">${t.sub}</div>
-    </div>
-  `).join("");
-})();
-
-// ---------- position filter (shared by scatter) ----------
-let activePosition = loadState("activePosition", "");
-const POSITIONS = ["GK", "DEF", "MID", "FWD"];
-function renderPositionChips() {
-  const el = document.getElementById("position-filter");
-  el.innerHTML = ["All", ...POSITIONS].map(p => {
-    const val = p === "All" ? "" : p;
-    return `<button class="chip${activePosition === val ? " active" : ""}" data-pos="${val}">${p}</button>`;
-  }).join("");
-  el.querySelectorAll(".chip").forEach(btn => {
-    btn.addEventListener("click", () => { activePosition = btn.dataset.pos; saveState("activePosition", activePosition); renderPositionChips(); renderScatter(); });
-  });
-}
-
-// ---------- scatter chart ----------
-function renderScatter() {
-  const data = PLAYERS.filter(p => p.weeks_ahead === 1 && p.predicted_points > 0 && (!activePosition || p.position === activePosition));
-  const W = 520, H = 360, M = { t: 14, r: 14, b: 34, l: 40 };
-  const plotW = W - M.l - M.r, plotH = H - M.t - M.b;
-
-  const xMax = Math.max(20, Math.min(100, Math.ceil(Math.max(...data.map(p => p.ownership_pct), 5) * 1.15)));
-  const yMax = Math.ceil(Math.max(...data.map(p => p.predicted_points), 1) * 1.1);
-  const gapMax = Math.max(1, Math.max(...data.map(p => p.underperformance_gap)));
-  const costs = data.map(p => p.now_cost);
-  const costMin = Math.min(...costs, 40), costMax = Math.max(...costs, 150);
-
-  const x = v => M.l + (v / xMax) * plotW;
-  const y = v => M.t + plotH - (v / yMax) * plotH;
-  const radius = c => 4 + ((c - costMin) / Math.max(1, costMax - costMin)) * 8;
-  const seqSteps = ["--seq-250", "--seq-400", "--seq-450", "--seq-500", "--seq-550", "--seq-600", "--seq-650", "--seq-700"];
-  const color = gap => `var(${seqSteps[Math.min(seqSteps.length - 1, Math.floor((Math.max(0, gap) / gapMax) * seqSteps.length))]})`;
-
-  const xTicks = [0, xMax / 2, xMax];
-  const yTicks = [0, yMax / 2, yMax];
-
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Predicted points versus ownership scatter plot" style="width:100%;height:auto;">`;
-  yTicks.forEach(t => {
-    svg += `<line class="grid-line" x1="${M.l}" x2="${W - M.r}" y1="${y(t)}" y2="${y(t)}" />`;
-    svg += `<text class="axis-label" x="${M.l - 6}" y="${y(t) + 3}" text-anchor="end">${t.toFixed(0)}</text>`;
-  });
-  xTicks.forEach(t => {
-    svg += `<text class="axis-label" x="${x(t)}" y="${H - M.b + 16}" text-anchor="middle">${t.toFixed(0)}%</text>`;
-  });
-  svg += `<line class="baseline-line" x1="${M.l}" x2="${W - M.r}" y1="${H - M.b}" y2="${H - M.b}" />`;
-  svg += `<text class="axis-label" x="${M.l}" y="${H - 4}">Ownership</text>`;
-  svg += `<text class="axis-label" transform="translate(12 ${M.t + 8})">Pred. pts</text>`;
-
-  data.forEach(p => {
-    svg += `<circle class="scatter-dot" cx="${x(p.ownership_pct).toFixed(1)}" cy="${y(p.predicted_points).toFixed(1)}" r="${radius(p.now_cost).toFixed(1)}" fill="${color(p.underperformance_gap)}" data-id="${p.id}" />`;
-  });
-  svg += `</svg>`;
-
-  const wrap = document.getElementById("scatter-wrap");
-  wrap.innerHTML = svg;
-
-  const tooltip = document.getElementById("scatter-tooltip");
-  wrap.querySelectorAll(".scatter-dot").forEach(dot => {
-    const p = data.find(d => String(d.id) === dot.dataset.id);
-    dot.addEventListener("mousemove", e => {
-      tooltip.style.display = "block";
-      tooltip.style.left = (e.clientX + 14) + "px";
-      tooltip.style.top = (e.clientY + 14) + "px";
-      tooltip.innerHTML = `
-        <div class="t-name">${esc(p.web_name)}${statusBadge(p)} <span class="pos-pill pos-${p.position}">${p.position}</span></div>
-        <div class="t-row"><span>${esc(p.team_name)}</span><b>${fmtCost(p.now_cost)}</b></div>
-        <div class="t-row"><span>Actual pts</span><b>${fmt(p.season_points, 0)}</b></div>
-        <div class="t-row"><span>Predicted</span><b>${fmt(p.predicted_points)}</b></div>
-        <div class="t-row"><span>Recent avg</span><b>${fmt(p.recent_points_avg)}</b></div>
-        <div class="t-row"><span>Season PPG</span><b>${fmt(p.season_ppg)}</b></div>
-        <div class="t-row"><span>Owned</span><b>${fmt(p.ownership_pct)}%</b></div>
-      `;
-    });
-    dot.addEventListener("mouseleave", () => { tooltip.style.display = "none"; });
-  });
-}
-
-// ---------- gems table ----------
-(function renderGemsTable() {
-  const gems = PLAYERS.filter(p => p.weeks_ahead === 1 && p.is_gem).sort((a, b) => b.underperformance_gap - a.underperformance_gap).slice(0, 20);
-  const tbody = document.querySelector("#gems-table tbody");
-  tbody.innerHTML = gems.map(p => `
-    <tr>
-      <td>${esc(p.web_name)}${statusBadge(p)}${rotationBadge(p)}${lowMinutesBadge(p)} <span style="color:var(--ink-muted);font-size:12px;">${esc(p.team_name)}</span></td>
-      <td><span class="pos-pill pos-${p.position}">${p.position}</span></td>
-      <td>${haPill(p)}</td>
-      <td class="num">${fmt(p.ownership_pct)}%</td>
-      <td class="num">${fmt(p.season_points, 0)}</td>
-      <td class="num">${fmt(p.predicted_points)}</td>
-      <td class="num gap-positive">+${fmt(p.underperformance_gap)}</td>
-    </tr>
-  `).join("");
-})();
-
-// ---------- prediction breakdowns ("Why") ----------
-const FEATURE_LABELS = {
-  minutes: "Recent minutes/game", minutes_sd: "Minutes volatility",
-  expected_goals: "Expected goals (recent)", expected_assists: "Expected assists (recent)",
-  expected_goals_conceded: "Expected goals conceded (recent)", bonus: "Bonus points (recent)",
-  was_home: "Home fixture", difficulty: "Fixture difficulty", now_cost: "Price",
-  team_xg_for_form: "Team attacking form", team_xg_against_form: "Team defensive form",
-  opp_xg_for_form: "Opponent attacking form", opp_xg_against_form: "Opponent defensive form",
-  npxg90: "Non-penalty xG/90 (season)", xa90: "xA/90 (season)", xgchain90: "Buildup involvement (xG chain/90)",
-  clearances_blocks_interceptions: "CBIT (recent)", recoveries: "Recoveries (recent)", tackles: "Tackles (recent)",
-  defensive_contribution: "Defensive contribution threshold (recent)",
-  own_days_rest: "Days since own team's last match", opp_days_rest: "Days since opponent's last match",
-  xgbuildup90: "Buildup involvement excl. shot/key pass (xGBuildup/90)", shots90: "Shots/90 (season)",
-  key_passes90: "Key passes/90 (season)", saves: "Saves (recent)",
-  is_penalty_taker: "Primary penalty taker", is_freekick_taker: "Primary free-kick taker", is_corner_taker: "Primary corner taker",
-};
-function explanationHtml(p) {
-  if (!p.explanation || !p.explanation.length) {
-    return `<div class="exp-empty">No breakdown available for this row.</div>`;
+  thead.innerHTML = `<tr>${cols.map(c => `<th data-k="${c.k}" class="${c.n ? "num" : ""}">${c.l}</th>`).join("")}</tr>`;
+  const base = PLAYERS.filter(p => p.weeks_ahead === 1 && p.fixture_index === 0);
+  function rows() {
+    const isTotal = state.h === 5;
+    let r = base.map(p => ({ ...p, shown: isTotal ? p.predicted_points_5gw : p.predicted_points }));
+    const best = Math.max(...r.map(p => num(p.shown) || 0));
+    const unit = isTotal ? 3 : 1;
+    r.forEach(p => { p.tier = Math.min(9, 1 + Math.floor((best - (num(p.shown) || 0)) / unit)); });
+    if (state.pos !== "ALL") r = r.filter(p => p.position === state.pos);
+    if (state.q) { const s = state.q.toLowerCase(); r = r.filter(p => p.web_name.toLowerCase().includes(s) || p.team_name.toLowerCase().includes(s)); }
+    if (state.max < 999) r = r.filter(p => p.now_cost <= state.max);
+    if (state.hide) r = r.filter(p => !ownedIds.has(p.id));
+    if (state.starters) r = r.filter(p => (num(p.minutes) || 0) >= 60);
+    const k = state.sort, dir = state.dir;
+    r.sort((a, b) => { const x = k === "fix" ? avgFdr(a) : (num(a[k]) ?? (typeof a[k] === "string" ? a[k] : -1e9)), y = k === "fix" ? avgFdr(b) : (num(b[k]) ?? (typeof b[k] === "string" ? b[k] : -1e9)); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+    return r.slice(0, 150);
   }
-  const maxAbs = Math.max(...p.explanation.map(e => Math.abs(e.contribution)), 0.01);
-  const rows = p.explanation.map(e => {
-    const positive = e.contribution >= 0;
-    const width = (Math.abs(e.contribution) / maxAbs * 50).toFixed(1);
-    return `
-      <div class="exp-row">
-        <div class="exp-label">${esc(FEATURE_LABELS[e.feature] || e.feature)}</div>
-        <div class="exp-bar-track"><div class="exp-bar-fill ${positive ? "exp-pos" : "exp-neg"}" style="width:${width}%"></div></div>
-        <div class="exp-value ${positive ? "exp-pos-text" : "exp-neg-text"}">${positive ? "+" : ""}${e.contribution.toFixed(2)}</div>
-      </div>`;
-  }).join("");
-  return `<div class="exp-intro">Top drivers of this ${p.position} model's raw prediction (before the availability/playing-time discount below) — green pushes the score up, red pulls it down, relative to what an average ${p.position} row would score.</div>${rows}`;
-}
-
-// ---------- full predictions table ----------
-let sortKey = "_predShown", sortDir = -1, searchTerm = "";
-let filterPos = loadState("filterPos", "");
-let horizon = loadState("horizon", "1");
-const maxWeeksAhead = META.max_weeks_ahead || 1;
-
-function renderHorizonOptions() {
-  const el = document.getElementById("filter-horizon");
-  const opts = [];
-  for (let w = 1; w <= maxWeeksAhead; w++) {
-    opts.push(`<option value="${w}">${w === 1 ? "Next Gameweek" : "GW +" + w}</option>`);
+  const fixRun = id => (byId[id] || []).filter(p => p.weeks_ahead <= 3).sort((a, b) => a.weeks_ahead - b.weeks_ahead || a.fixture_index - b.fixture_index);
+  const avgFdr = p => { const f = fixRun(p.id).filter(x => !x.is_blank); return f.length ? f.reduce((a, x) => a + x.difficulty, 0) / f.length : 9; };
+  const LABELS = { minutes: "recent minutes", minutes_sd: "minutes volatility", expected_goals: "xG form", expected_assists: "xA form", expected_goals_conceded: "xGC form", bonus: "bonus form", was_home: "home/away", difficulty: "fixture difficulty", now_cost: "price", team_xg_for_form: "team attack form", team_xg_against_form: "team defence form", opp_xg_for_form: "opponent attack", opp_xg_against_form: "opponent defence", clearances_blocks_interceptions: "CBI", recoveries: "recoveries", tackles: "tackles", defensive_contribution: "defensive contribution", season_ppg: "season PPG", points_form: "points form", bps: "BPS", ict_index: "ICT", threat: "threat", creativity: "creativity", starts: "starts", saves: "saves", own_days_rest: "rest days", opp_days_rest: "opponent rest" };
+  function why(p) {
+    const ex = Array.isArray(p.explanation) ? p.explanation : [];
+    const mx = Math.max(...ex.map(e => Math.abs(e.contribution)), 0.01);
+    const bars = ex.map(e => `<div class="why-row"><span>${esc(LABELS[e.feature] || e.feature)}</span><div class="track"><i style="${e.contribution >= 0 ? `left:50%;width:${50 * e.contribution / mx}%;background:var(--good)` : `right:50%;width:${50 * -e.contribution / mx}%;background:var(--bad)`}"></i></div></div>`).join("");
+    const run = (byId[p.id] || []).filter(x => x.weeks_ahead <= 5).sort((a, b) => a.weeks_ahead - b.weeks_ahead).map(x => `${fdrChip(x)} <span class="small muted">${fmt(x.predicted_points)}</span>`).join(" ");
+    return `<tr class="exp-row"><td colspan="${cols.length}" style="white-space:normal"><div class="exp"><div><div class="kicker">Why the model says ${fmt(p.predicted_points)} this week</div>${bars || '<div class="small muted">no explanation stored</div>'}<div class="small muted" style="margin-top:6px">80% range ${fmt(p.predicted_points_low)}–${fmt(p.predicted_points_high)} · ${fmt(p.minutes, 0)} recent minutes${p.status && p.status !== "a" ? ` · status ${esc(p.status)} ${p.chance_of_playing_next_round ?? ""}%` : ""}</div></div>
+      <div><div class="kicker">Next five</div><div style="margin:6px 0 10px">${run}</div><div class="kicker">Other views</div><div class="small" style="margin-top:4px">Season ${fmt(p.season_points, 0)} pts, ${fmt(p.season_ppg)} per game, ${fmt(p.recent_points_avg)} over the last six.${num(p.xg_market) !== null ? ` Bookmakers: ${fmt(p.xg_market, 2)} xG, ${fmt(p.xa_market, 2)} xA this week.` : ""}${num(p.elite_interest) !== null ? ` Elite interest ${pct(p.elite_interest)}.` : ""}${num(p.goals_vs_npxg90) !== null && Math.abs(p.goals_vs_npxg90) >= 0.05 ? (p.goals_vs_npxg90 > 0 ? " Scoring above his chances." : " Scoring below his chances.") : ""}</div></div></div></td></tr>`;
   }
-  if (maxWeeksAhead > 1) opts.push(`<option value="total">Next ${maxWeeksAhead} GWs (Total)</option>`);
-  el.innerHTML = opts.join("");
-  el.value = horizon;
-}
-
-function rangeCell(p, isTotal) {
-  // predicted_points_low/high are single-fixture bounds -- showing them under the "Total N GW"
-  // view would misleadingly present one week's uncertainty as the whole window's.
-  if (isTotal || p.is_blank) return "–";
-  return `${fmt(p.predicted_points_low)}–${fmt(p.predicted_points_high)}`;
-}
-
-function renderFullTable() {
-  const isTotal = horizon === "total";
-  // Total view wants exactly one row per player (predicted_points_5gw already sums every fixture
-  // across the window) -- without the fixture_index guard, a double gameweek in week 1 would
-  // otherwise surface the same player (and the same total) twice.
-  let rows = PLAYERS.filter(p => isTotal ? (p.weeks_ahead === 1 && p.fixture_index === 0) : p.weeks_ahead === Number(horizon));
-  rows = rows.map(p => ({ ...p, _predShown: isTotal ? p.predicted_points_5gw : p.predicted_points }));
-  // Tiers: bands of one "noise unit" below the best prediction in the view. The model's prediction
-  // for the same player and gameweek moves ~0.65 pts on average between weekly runs, and the top of
-  // the ranking is only ~0.5 pts apart, so decimals there are not information. One point per
-  // gameweek; wider for the multi-week total since the noise adds up.
-  const noiseUnit = isTotal ? 3.0 : 1.0;
-  const best = Math.max(...rows.map(p => p._predShown || 0), 0);
-  rows = rows.map(p => ({ ...p, _tier: Math.min(9, 1 + Math.floor((best - (p._predShown || 0)) / noiseUnit)) }));
-  if (filterPos) rows = rows.filter(p => p.position === filterPos);
-  if (searchTerm) {
-    const t = searchTerm.toLowerCase();
-    rows = rows.filter(p => p.web_name.toLowerCase().includes(t) || p.team_name.toLowerCase().includes(t));
+  function render() {
+    const r = rows();
+    thead.querySelectorAll("th").forEach(th => th.dataset.active = th.dataset.k === state.sort ? "1" : "0");
+    tbody.innerHTML = r.map(p => `<tr data-id="${p.id}" style="cursor:pointer">
+      <td><span class="nm">${esc(p.web_name)}</span> ${ownedIds.has(p.id) ? '<span class="owned">mine</span>' : ""}${p.status && p.status !== "a" ? `<span class="pill ${p.status === "d" ? "warn" : "bad"}" style="margin-left:4px">${esc(p.status === "d" ? (p.chance_of_playing_next_round ?? "?") + "%" : p.status)}</span>` : ""}<div class="sub">${esc(p.team_name)}</div></td>
+      <td>${p.position}</td><td class="num">${cost(p.now_cost)}</td><td class="num">${fmt(p.ownership_pct)}%</td>
+      <td class="num"><b>${fmt(p.shown)}</b></td><td class="num"><span class="pill ${p.tier === 1 ? "gold" : p.tier === 2 ? "accent" : ""}">T${p.tier}</span></td>
+      <td class="num">${pct(p.haul_prob)}</td><td class="num">${fmt(p.season_ppg)}</td><td class="num">${num(p.p_goal_market) !== null ? pct(p.p_goal_market) : "–"}</td><td class="num">${num(p.elite_interest) !== null ? pct(p.elite_interest) : "–"}</td>
+      <td><span class="fixrun">${fixRun(p.id).map(fdrChip).join("")}</span></td></tr>${state.open === p.id ? why(p) : ""}`).join("") || `<tr><td colspan="${cols.length}" class="muted">Nothing matches.</td></tr>`;
   }
-  rows.sort((a, b) => (a[sortKey] - b[sortKey]) * sortDir);
-
-  document.getElementById("pred-col-header").textContent = isTotal ? `Pred. Pts (${maxWeeksAhead} GW)` : "Pred. Pts";
-  document.getElementById("row-count").textContent = `${rows.length} players`;
-  document.querySelectorAll("#full-table th[data-key]").forEach(th => {
-    th.classList.toggle("sorted", th.dataset.key === sortKey);
-    th.querySelector(".arrow")?.remove();
-    if (th.dataset.key === sortKey) th.insertAdjacentHTML("beforeend", `<span class="arrow">${sortDir === 1 ? "▲" : "▼"}</span>`);
-  });
-
-  const tbody = document.querySelector("#full-table tbody");
-  tbody.innerHTML = rows.map(p => {
-    const rowKey = `${p.id}-${p.weeks_ahead}-${p.fixture_index}`;
-    const expanded = expandedRowKeys.has(rowKey);
-    const mainRow = `
-    <tr>
-      <td>${esc(p.web_name)}${p.is_gem ? ' <span title="Hidden gem" style="color:var(--gold);">★</span>' : ""}${statusBadge(p)}${rotationBadge(p)}${lowMinutesBadge(p)}${dgwBadge(p)}${blankBadge(p)}</td>
-      <td>${esc(p.team_name)}</td>
-      <td><span class="pos-pill pos-${p.position}">${p.position}</span></td>
-      <td>${haPill(p)}</td>
-      <td class="num">${fmtCost(p.now_cost)}</td>
-      <td class="num">${fmt(p.ownership_pct)}%</td>
-      <td class="num">${fmt(p.season_points, 0)}</td>
-      <td class="num">${fmt(p._predShown)}</td>
-      <td class="num"><span class="pos-pill" style="background:${p._tier === 1 ? "var(--gold)" : p._tier === 2 ? "var(--accent)" : "var(--rule)"};color:${p._tier <= 2 ? "#fff" : "var(--ink-muted)"};">T${p._tier}</span></td>
-      <td class="num" style="color:var(--ink-muted);font-size:12.5px;">${rangeCell(p, isTotal)}</td>
-      <td class="num">${fmt(p.points_per_million)}</td>
-      <td class="num${p.underperformance_gap > 0 ? " gap-positive" : ""}">${p.underperformance_gap > 0 ? "+" : ""}${fmt(p.underperformance_gap)}</td>
-      <td class="num">${luckCell(p)}</td>
-      <td class="num">${p.is_blank ? "–" : p.difficulty}</td>
-      <td><button class="why-btn${expanded ? " active" : ""}" data-row-key="${rowKey}">${expanded ? "Hide" : "Why?"}</button></td>
-    </tr>`;
-    const expandRow = expanded
-      ? `<tr class="exp-row-wrap"><td colspan="15">${explanationHtml(p)}</td></tr>`
-      : "";
-    return mainRow + expandRow;
-  }).join("");
-}
-const expandedRowKeys = new Set();
-document.querySelector("#full-table tbody").addEventListener("click", e => {
-  const btn = e.target.closest(".why-btn");
-  if (!btn) return;
-  const key = btn.dataset.rowKey;
-  if (expandedRowKeys.has(key)) expandedRowKeys.delete(key); else expandedRowKeys.add(key);
-  renderFullTable();
-});
-document.querySelectorAll("#full-table th[data-key]").forEach(th => {
-  th.addEventListener("click", () => {
-    const key = th.dataset.key;
-    if (sortKey === key) sortDir *= -1; else { sortKey = key; sortDir = -1; }
-    renderFullTable();
-  });
-});
-document.getElementById("filter-horizon").addEventListener("change", e => { horizon = e.target.value; saveState("horizon", horizon); renderFullTable(); });
-document.getElementById("search").addEventListener("input", e => { searchTerm = e.target.value; renderFullTable(); });
-document.getElementById("filter-position").value = filterPos;
-document.getElementById("filter-position").addEventListener("change", e => { filterPos = e.target.value; saveState("filterPos", filterPos); renderFullTable(); });
-
-// ---------- feature importance (one model per position) ----------
-let fiPosition = loadState("fiPosition", "MID");
-function renderFeatureImportance() {
-  const rows = FEATURES.filter(f => f.position === fiPosition).slice(0, 8);
-  const max = Math.max(...rows.map(f => f.importance_gain_pct));
-  document.getElementById("fi-card").innerHTML = rows.map(f => `
-    <div class="fi-row">
-      <div class="fi-label">${esc(f.feature)}</div>
-      <div class="fi-bar-track"><div class="fi-bar-fill" style="width:${(f.importance_gain_pct / max * 100).toFixed(1)}%"></div></div>
-      <div class="fi-value">${fmt(f.importance_gain_pct)}%</div>
-    </div>
-  `).join("");
-}
-function renderFiPositionChips() {
-  const el = document.getElementById("fi-position-filter");
-  el.innerHTML = POSITIONS.map(p => `<button class="chip${fiPosition === p ? " active" : ""}" data-pos="${p}">${p}</button>`).join("");
-  el.querySelectorAll(".chip").forEach(btn => {
-    btn.addEventListener("click", () => { fiPosition = btn.dataset.pos; saveState("fiPosition", fiPosition); renderFiPositionChips(); renderFeatureImportance(); });
-  });
-}
-
-// ---------- fixture ticker ----------
-function renderFixtureTicker() {
-  const weeks = META.max_weeks_ahead || 1;
-  const teams = [...new Set(PLAYERS.map(p => p.team_name))].sort();
-  const tbody = document.querySelector("#fixture-ticker tbody");
-  tbody.innerHTML = teams.map(team => {
-    const cells = [];
-    for (let w = 1; w <= weeks; w++) {
-      // .filter, not .find -- a double gameweek has two fixture rows for the same team/week, and
-      // silently keeping only the first one used to hide the second fixture from the ticker.
-      const reps = PLAYERS.filter(p => p.team_name === team && p.weeks_ahead === w && p.fixture_index === 0);
-      const rep = reps[0];
-      if (!rep || rep.is_blank) {
-        cells.push(`<td><div class="fdr-chip" style="background:var(--gridline);color:var(--ink-muted);" title="No fixture this gameweek">–</div></td>`);
-        continue;
-      }
-      const isDouble = PLAYERS.some(p => p.team_name === team && p.weeks_ahead === w && p.fixture_index === 1);
-      let chip = difficultyChip(rep.difficulty, rep.was_home);
-      if (isDouble) {
-        const second = PLAYERS.find(p => p.team_name === team && p.weeks_ahead === w && p.fixture_index === 1);
-        chip += difficultyChip(second.difficulty, second.was_home);
-      }
-      cells.push(`<td><div style="display:flex;gap:3px;">${chip}</div></td>`);
-    }
-    return `<tr><td class="team-cell">${esc(team)}</td>${cells.join("")}</tr>`;
-  }).join("");
-}
-
-// ---------- match outlook (match_model.py) ----------
-// Team attack/defence ratings from xG, Poisson scorelines with a Dixon-Coles correction. Validated
-// walk-forward on 2025-26 against bookmaker closing odds: log loss 1.036 vs the market's 1.020 and
-// a naive 1.086, agreeing with the market favourite 86% of the time. It approaches the market;
-// it does not beat it, and no line here should be read as a betting edge.
-// Elite Radar (elite_interest.py). A LightGBM trained on this season's 150-manager elite sample:
-// for each player, the chance that the top tiers buy him this week, from last-3 xGI/BPS/ICT,
-// ownership and its change, transfer flow, price, fixture swing and our own model rank. On its
-// holdout it ranked the NEXT FIVE WEEKS' points better than the points model (0.35 vs 0.24,
-// GW9-12) -- a lead, not a proof. Shown next to the model; it does not change any recommendation
-// until the live scorecard has four scored weeks.
-(function renderEliteRadar() {
-  const section = document.getElementById("elite-radar-section");
-  if (!ELITE || !ELITE.top || !ELITE.top.length) { if (section) section.style.display = "none"; return; }
-  const h = ELITE.holdout || {};
-  const intro = document.getElementById("elite-radar-intro");
-  intro.textContent = `GW${ELITE.event}. Trained on ${ELITE.labelled_rows} player-gameweeks of what ${ELITE.managers} managers at ranks 1-50, ~10k and ~100k actually bought.`
-    + (h.weeks ? ` Holdout ${h.weeks}: ${Math.round(100 * (h.top10_precision || 0))}% of its weekly top ten were real elite buys; it ranked the next five weeks' points at ${h.rho_next5_interest} against ${h.rho_next5_points_model} for the points model.` : "")
-    + ` First wave = under ${ELITE.first_wave_rule.own_pct_max}% owned, xGI ≥ ${ELITE.first_wave_rule.xgi_last3_min} and BPS ≥ ${ELITE.first_wave_rule.bps_last3_min} over the last three, 180+ minutes, money already arriving: the profile of the elite buys the crowd then followed.`;
-  const wave = new Set((ELITE.first_wave || []).map(p => p.id));
-  const rows = ELITE.top.slice();
-  for (const p of (ELITE.first_wave || [])) if (!rows.some(r => r.id === p.id)) rows.push(p);
-  const tbody = document.querySelector("#elite-radar tbody");
-  tbody.innerHTML = rows.map(p => `<tr>
-    <td>${esc(p.web_name)} <span style="color:var(--ink-muted)">${esc(p.team_name || "")}</span></td>
-    <td>${esc(p.position)}</td>
-    <td class="num">£${fmt(p.price, 1)}m</td>
-    <td class="num">${fmt(p.own_pct_prev, 1)}%</td>
-    <td class="num">${p.flow_prev_pct > 0 ? "+" : ""}${fmt(p.flow_prev_pct, 2)}%</td>
-    <td class="num">${fmt(p.pts_last3, 0)}</td>
-    <td class="num">${fmt(p.xgi_last3, 2)}</td>
-    <td class="num">${fmt(p.bps_last3, 0)}</td>
-    <td class="num">${p.model_rank_in_pos != null && !Number.isNaN(p.model_rank_in_pos) ? fmt(p.model_rank_in_pos, 0) : "–"}</td>
-    <td class="num"><b>${Math.round(100 * p.elite_interest)}%</b></td>
-    <td>${wave.has(p.id) ? "yes" : ""}</td>
-  </tr>`).join("");
-})();
-
-(function renderMatchOutlook() {
-  const section = document.getElementById("match-outlook-section");
-  const hasPL = MATCHES && MATCHES.fixtures && MATCHES.fixtures.length;
-  const leagues = (LEAGUE_MATCHES && LEAGUE_MATCHES.leagues) || {};
-  if (!hasPL && !Object.keys(leagues).length) { if (section) section.style.display = "none"; return; }
-  // The Premier League view uses the FPL-xG model (match_model.py); every other division uses the
-  // shots-on-target proxy model (leagues_model.py). Each league's own validation against the
-  // bookmakers is shown in the intro so the number next to a fixture carries its own health warning.
-  const options = [];
-  if (hasPL) options.push({ key: "PL", label: "Premier League", fixtures: MATCHES.fixtures, weeks: true, validation: null });
-  for (const [div, league] of Object.entries(leagues)) {
-    if (div === "E0") continue;
-    options.push({ key: div, label: league.name, fixtures: league.fixtures, weeks: false, validation: league.validation });
-  }
-  let league = options[0];
-  let selectedWeek = null;
-  const intro = document.getElementById("match-outlook-intro");
-  const chips = document.getElementById("match-outlook-weeks");
-  const pct = v => `${Math.round(100 * v)}%`;
-  const render = () => {
-    const leagueChips = options.map(o => `<button class="chip${o.key === league.key ? " active" : ""}" data-league="${o.key}">${esc(o.label)}</button>`).join("");
-    let weekChips = "";
-    let rows = league.fixtures.slice();
-    if (league.weeks) {
-      const events = [...new Set(rows.map(f => f.event))].sort((a, b) => a - b);
-      if (!events.includes(selectedWeek)) selectedWeek = events[0];
-      weekChips = `<span style="width:100%;"></span>` + events.map(e => `<button class="chip${e === selectedWeek ? " active" : ""}" data-event="${e}">GW${e}</button>`).join("");
-      rows = rows.filter(f => f.event === selectedWeek).sort((a, b) => (a.kickoff || "").localeCompare(b.kickoff || ""));
-    }
-    chips.innerHTML = leagueChips + weekChips;
-    const v = league.validation;
-    intro.textContent = league.weeks
-      ? "Premier League: probabilities from each club's xG-based attack and defence ratings (FPL's own per-match xG). Validated walk-forward on last season against the bookmakers' closing odds: log loss 1.036 vs the market's 1.020, agreeing with the market favourite 86% of the time. Close to the market, never ahead of it. Read fixtures and clean-sheet chances; don't bet on it."
-      : `${league.label}: no free xG below the Premier League, so ratings use a ${v && v.params ? v.params.proxy : "shots-on-target"} proxy from football-data.co.uk. Validated the same way on last season: log loss ${v ? v.model_log_loss.toFixed(3) : "?"} vs the market's ${v ? v.market_log_loss.toFixed(3) : "?"} (naive ${v ? v.naive_log_loss.toFixed(3) : "?"}), ${v ? Math.round(v.favourite_agreement * 100) : "?"}% agreement with the market favourite. Same warning: not a betting edge.`;
-    document.querySelector("#match-outlook tbody").innerHTML = rows.map(f => {
-      const fav = Math.max(f.p_home, f.p_draw, f.p_away);
-      const cell = x => `<td class="num" style="${x === fav ? "font-weight:700;" : ""}">${pct(x)}</td>`;
-      const name = league.weeks ? `${esc(f.home_short)} v ${esc(f.away_short)}` : `${esc(f.home)} v ${esc(f.away)} <span style="color:var(--ink-muted);font-size:11px;">${esc(f.date)}</span>`;
-      return `<tr><td class="team-cell">${name}</td>${cell(f.p_home)}${cell(f.p_draw)}${cell(f.p_away)}<td class="num">${f.xg_home.toFixed(1)}–${f.xg_away.toFixed(1)}</td><td>${esc(f.likely_score)} <span style="color:var(--ink-muted);font-size:11px;">(${pct(f.p_likely_score)})</span></td><td class="num">${pct(f.p_over25)}</td><td class="num">${pct(f.p_cs_home)}</td><td class="num">${pct(f.p_cs_away)}</td></tr>`;
-    }).join("") || `<tr><td colspan="9" style="color:var(--ink-muted);">No upcoming fixtures listed yet for this league.</td></tr>`;
-  };
-  chips.addEventListener("click", e => {
-    const l = e.target.closest("button[data-league]"); const w = e.target.closest("button[data-event]");
-    if (l) { league = options.find(o => o.key === l.dataset.league); render(); }
-    else if (w) { selectedWeek = Number(w.dataset.event); render(); }
-  });
+  posSeg.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.pos = b.dataset.p; store.set("pos", state.pos); posSeg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); render(); });
+  hzSeg.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; state.h = Number(b.dataset.h); store.set("h", state.h); hzSeg.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); render(); });
+  q.addEventListener("input", () => { state.q = q.value.trim(); render(); });
+  maxcost.addEventListener("change", () => { state.max = Number(maxcost.value); store.set("max", state.max); render(); });
+  hideOwned.addEventListener("change", () => { state.hide = hideOwned.checked; store.set("hide", state.hide); render(); });
+  onlyStarters.addEventListener("change", () => { state.starters = onlyStarters.checked; store.set("starters", state.starters); render(); });
+  thead.addEventListener("click", e => { const th = e.target.closest("th"); if (!th) return; const k = th.dataset.k; if (state.sort === k) state.dir = -state.dir; else { state.sort = k; state.dir = (k === "web_name" || k === "position" || k === "fix") ? 1 : -1; } store.set("sort", state.sort); store.set("dir", state.dir); render(); });
+  tbody.addEventListener("click", e => { const tr = e.target.closest("tr[data-id]"); if (!tr) return; const id = Number(tr.dataset.id); state.open = state.open === id ? null : id; render(); });
   render();
 })();
 
-// ---------- shared pitch-view helpers (used by both "My Team" and "Model's Benchmark Pick") ----------
-// team_code comes straight from FPL's own bootstrap-static (the "code" field, not the team id) --
-// it's what FPL's own shirt CDN is keyed by. Older history entries picked before this was tracked
-// (e.g. the GW1 retrospective pick) won't have it, so this falls back to the plain position pill
-// rather than a broken image.
-const shirtUrl = code => `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${code}-110.png`;
-// Older history entries picked before opponent tracking was added won't have opponent_short_name.
-const opponentTag = p => {
-  if (!p.opponent_short_name) return "";
-  const color = p.difficulty != null ? `var(--diff-${p.difficulty})` : "var(--ink-muted)";
-  const venue = p.was_home ? "H" : "A";
-  return `<span class="opp-tag" style="background:${color}" title="Next opponent">${esc(p.opponent_short_name)} (${venue})</span>`;
-};
-// Pitch card for the Starting XI -- name, price, and predicted points together, like the real FPL
-// app's squad view, laid out one row per formation line rather than one flat wrapped list.
-const playerCard = p => `
-  <div class="player-card">
-    <span class="pos-pill pos-${p.position}">${p.position}</span>
-    ${p.is_captain ? '<span class="captain-tag" title="Captain">C</span>' : ""}
-    ${p.team_code
-      ? `<img class="shirt" src="${shirtUrl(p.team_code)}" alt="${esc(p.team_name)} shirt" loading="lazy" />`
-      : ""}
-    <span class="name">${esc(p.web_name)}</span>
-    ${opponentTag(p)}
-    <span class="cost">${fmtCost(p.now_cost)}${priceTag(p)}</span>
-    <span class="pts">${fmt(p.predicted_points)} pts</span>
-  </div>
-`;
-const benchChip = p => `
-  <div class="team-player bench">
-    <span class="pos-pill pos-${p.position}">${p.position}</span>
-    ${p.team_code ? `<img src="${shirtUrl(p.team_code)}" alt="${esc(p.team_name)} shirt" loading="lazy" style="width:20px;height:auto;" />` : ""}
-    <span>${esc(p.web_name)}</span>
-    ${opponentTag(p)}
-    <span class="cost">${fmtCost(p.now_cost)}${priceTag(p)}</span>
-    <span class="pts">${fmt(p.predicted_points)} pts</span>
-  </div>
-`;
-// Price-timing tag. Deliberately a small annotation and never part of the ranking: net transfer
-// flow predicts FPL's own repricing well (5-8x lift on rises) but was measured worthless as a
-// points predictor, so it can tell you WHEN to make a move, never WHICH move to make.
-// League-ownership tag: what fraction of the rivals actually being competed with already own a
-// candidate transfer target. Rendered only on the INCOMING side -- the question this answers is
-// "how contested is this pick", which is about who you'd be bringing in, not who you're dropping.
-const leagueTag = p => {
-  const pct = p.league_ownership_pct;
-  if (pct === undefined || pct === null || !MY_TEAM.league) return "";
-  return ` <span class="league-tag" title="${MY_TEAM.league.top_n} rivals ahead of you in \"${esc(MY_TEAM.league.league_name)}\" -- ${pct.toFixed(0)}% of them already own ${esc(p.web_name)}">${pct.toFixed(0)}%L</span>`;
-};
-const priceTag = p => {
-  const d = p.price_pressure && p.price_pressure.direction;
-  if (d === "rising") return ` <span class="price-tag price-up" title="Top decile of this week's net transfers in — ~14% chance of a price rise next gameweek vs ~2% base rate. Buy sooner rather than later.">▲</span>`;
-  if (d === "falling") return ` <span class="price-tag price-down" title="Bottom decile of this week's net transfers — ~21% chance of a price fall next gameweek vs ~6% base rate. Selling later costs you value.">▼</span>`;
-  return "";
-};
-const posOrder = { GK: 0, DEF: 1, MID: 2, FWD: 3 };
-const byPos = arr => [...arr].sort((a, b) => posOrder[a.position] - posOrder[b.position] || b.predicted_points - a.predicted_points);
-const buildPitchHtml = starters => `
-  <div class="pitch">
-    ${["GK", "DEF", "MID", "FWD"].map(pos => {
-      const rowPlayers = starters.filter(p => p.position === pos).sort((a, b) => b.predicted_points - a.predicted_points);
-      return rowPlayers.length ? `<div class="pitch-row">${rowPlayers.map(playerCard).join("")}</div>` : "";
-    }).join("")}
-  </div>
-`;
+// ---------- elite radar
+(function radar() {
+  const sec = document.getElementById("radar"), intro = document.getElementById("radar-intro"), tbody = document.querySelector("#radar-table tbody");
+  if (!ELITE || !ELITE.top || !ELITE.top.length) { sec.classList.add("hidden"); return; }
+  const h = ELITE.holdout || {}, r = ELITE.first_wave_rule || {};
+  intro.textContent = `A model of what ${ELITE.managers} managers at ranks 1-50, ~10k and ~100k actually buy, trained on ${ELITE.labelled_rows} player-gameweeks this season.` + (h.weeks ? ` On its holdout (${h.weeks}) ${Math.round(100 * (h.top10_precision || 0))}% of its weekly top ten were real elite buys, and it ranked the next five weeks' points at ${h.rho_next5_interest} against ${h.rho_next5_points_model} for the points model.` : "") + ` First wave: under ${r.own_pct_max}% owned, xGI ≥ ${r.xgi_last3_min} and BPS ≥ ${r.bps_last3_min} over three games, 180+ minutes, money already arriving.`;
+  const wave = new Set((ELITE.first_wave || []).map(p => p.id));
+  const rows = ELITE.top.slice(); for (const p of (ELITE.first_wave || [])) if (!rows.some(x => x.id === p.id)) rows.push(p);
+  tbody.innerHTML = rows.map(p => `<tr><td><span class="nm">${esc(p.web_name)}</span>${ownedIds.has(p.id) ? ' <span class="owned">mine</span>' : ""}<div class="sub">${esc(p.team_name || "")}</div></td><td>${esc(p.position)}</td><td class="num">£${fmt(p.price)}m</td><td class="num">${fmt(p.own_pct_prev)}%</td><td class="num">${signed(p.flow_prev_pct, 2)}%</td><td class="num">${fmt(p.pts_last3, 0)}</td><td class="num">${fmt(p.xgi_last3, 2)}</td><td class="num">${fmt(p.bps_last3, 0)}</td><td class="num">${num(p.model_rank_in_pos) !== null ? fmt(p.model_rank_in_pos, 0) : "–"}</td><td class="num"><b>${pct(p.elite_interest)}</b></td><td>${wave.has(p.id) ? '<span class="pill good">yes</span>' : ""}</td></tr>`).join("");
+})();
 
-// ---------- model's benchmark pick ----------
-function renderTeam() {
-  const intro = document.getElementById("team-intro");
-  const content = document.getElementById("team-content");
+// ---------- scoreboard
+(function scoreboard() {
+  const tiles = document.getElementById("score-tiles"), chart = document.getElementById("score-chart"), legend = document.getElementById("score-legend"), health = document.getElementById("model-health"), bench = document.getElementById("benchmark");
+  const mine = (MY_TEAM && MY_TEAM.my_history) || [];
+  const hist = TEAM_HISTORY.filter(t => num(t.actual_total) !== null);
+  const avgOf = ev => { const m = mine.find(x => x.event === ev); if (m && num(m.average) !== null) return m.average; const t = TEAM_HISTORY.find(x => x.event === ev); return t ? num(t.game_average) : null; };
+  const events = [...new Set([...mine.map(m => m.event), ...hist.map(t => t.event)])].sort((a, b) => a - b);
+  const series = {
+    you: { label: "You", color: "var(--accent)", pts: events.map(ev => { const m = mine.find(x => x.event === ev); return m ? m.net : null; }) },
+    model: { label: "Model squad", color: "var(--gold)", pts: events.map(ev => { const t = hist.find(x => x.event === ev); return t ? num(t.actual_total) : null; }) },
+    template: { label: "Template squad", color: "var(--ink-2)", pts: events.map(ev => { const t = hist.find(x => x.event === ev); return t ? num(t.template_total) : null; }) },
+    avg: { label: "Game average", color: "var(--muted)", pts: events.map(avgOf) },
+  };
+  const last5 = key => { const xs = events.map((ev, i) => [series[key].pts[i], series.avg.pts[i]]).filter(([a, b]) => num(a) !== null && num(b) !== null).slice(-5); return xs.length ? xs.reduce((s, [a, b]) => s + (a - b), 0) / xs.length : null; };
+  const lastMine = mine[mine.length - 1];
+  tiles.innerHTML = [
+    { v: lastMine ? `${lastMine.net}` : "–", l: `GW${lastMine ? lastMine.event : ""} you`, sub: lastMine && num(lastMine.average) !== null ? `avg ${lastMine.average}` : "" },
+    { v: last5("you") === null ? "–" : signed(last5("you")), l: "you vs average, last 5", good: last5("you") },
+    { v: last5("model") === null ? "–" : signed(last5("model")), l: "model squad vs average, last 5", good: last5("model") },
+    { v: lastMine ? (lastMine.rank || 0).toLocaleString() : "–", l: "overall rank", sub: lastMine ? `${lastMine.total} pts` : "" },
+  ].map(t => `<div class="tile"><div class="v" style="${num(t.good) !== null ? `color:${t.good >= 0 ? "var(--good)" : "var(--bad)"}` : ""}">${t.v}</div><div class="l">${t.l}</div>${t.sub ? `<div class="small muted">${t.sub}</div>` : ""}</div>`).join("");
+  // chart
+  if (events.length) {
+    const W = 900, H = 230, L = 36, R = 10, T = 14, B = 26;
+    const all = Object.values(series).flatMap(s => s.pts).filter(v => num(v) !== null);
+    const ymin = Math.min(0, ...all), ymax = Math.max(...all, 10);
+    const x = i => L + (events.length === 1 ? 0 : i * (W - L - R) / (events.length - 1));
+    const y = v => T + (H - T - B) * (1 - (v - ymin) / (ymax - ymin));
+    const ticks = [0, 25, 50, 75, 100, 125].filter(t => t >= ymin && t <= ymax);
+    const path = s => { let d = "", pen = false; s.pts.forEach((v, i) => { if (num(v) === null) { pen = false; return; } d += (pen ? "L" : "M") + x(i).toFixed(1) + "," + y(v).toFixed(1); pen = true; }); return d; };
+    chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Weekly points">
+      ${ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)" stroke-width="1"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join("")}
+      ${events.map((ev, i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${ev}</text>`).join("")}
+      ${["avg", "template", "model", "you"].map(k => `<path d="${path(series[k])}" fill="none" stroke="${series[k].color}" stroke-width="${k === "you" ? 3 : 2}" stroke-linejoin="round" stroke-dasharray="${k === "avg" ? "4 4" : ""}"/>`).join("")}
+      ${["you", "model"].map(k => series[k].pts.map((v, i) => num(v) === null ? "" : `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="${series[k].color}"/>`).join("")).join("")}
+    </svg>`;
+    legend.innerHTML = Object.values(series).map(s => `<span><i style="background:${s.color}"></i>${s.label}</span>`).join("");
+  } else { chart.innerHTML = '<div class="muted">No scored gameweeks yet.</div>'; }
+  // model health
+  const S = SCORECARD;
+  if (S && S.gameweeks && S.gameweeks.length) {
+    const p = S.pooled || {};
+    const g = S.gameweeks;
+    const mk = (g.filter(x => x.market_captain).length);
+    health.innerHTML = `<div class="card-title"><h3>Model health, live this season</h3><span class="pill">${g.length} weeks scored</span></div>
+      <div class="stat-row"><div class="stat"><div class="v">${fmt(p.spearman_pool, 2)}</div><div class="l">next-week ranking</div></div><div class="stat"><div class="v">${p.model_captain_pts} / ${p.template_captain_pts}</div><div class="l">captain pts, model / most-owned</div></div>${mk ? `<div class="stat"><div class="v">${p.market_captain_pts} / ${p.model_captain_pts_on_market_weeks} / ${p.template_captain_pts_on_market_weeks}</div><div class="l">market / model / most-owned, ${mk} wk</div></div>` : ""}</div>
+      <div class="note">Next-week ranking among startable players is weak (0 is no skill); the five-week forecast is where the model earns its keep, and it is scored in the Targets tier. The captain rule defers to the most-owned player unless the model clears its margin.</div>
+      <div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>GW</th><th class="num">Rank skill</th><th>Model captain</th><th>Most owned</th><th>Best</th>${mk ? "<th>Market</th><th class=\"num\">Elite rho</th>" : ""}</tr></thead><tbody>${g.slice().reverse().map(x => `<tr><td>${x.event}</td><td class="num">${fmt(x.spearman_pool, 2)}</td><td>${esc(x.model_captain.web_name)} <b>${x.model_captain.actual}</b></td><td>${esc(x.template_captain.web_name)} <b>${x.template_captain.actual}</b></td><td>${esc(x.best_captain.web_name)} ${x.best_captain.actual}</td>${mk ? `<td>${x.market_captain ? esc(x.market_captain.web_name) + " <b>" + x.market_captain.actual + "</b>" : "–"}</td><td class="num">${x.elite_interest_spearman != null ? fmt(x.elite_interest_spearman, 2) : "–"}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+  } else { health.innerHTML = `<div class="card-title"><h3>Model health</h3></div><div class="muted">No live scorecard yet.</div>`; }
+  // benchmark pick
+  const latest = TEAM_HISTORY.slice().sort((a, b) => b.event - a.event)[0];
+  if (latest) {
+    const st = (latest.squad || []).filter(p => p.is_starter).sort((a, b) => POS_ORDER[a.position] - POS_ORDER[b.position] || b.predicted_points - a.predicted_points);
+    bench.innerHTML = `<div class="card-title"><h3>Model's own squad, GW${latest.event}</h3><span class="pill">${num(latest.actual_total) !== null ? `scored ${latest.actual_total}` : `expects ${fmt(latest.predicted_total)}`}</span></div>
+      <div class="bench">${st.map(p => `<span class="bchip">${shirt(p.team_code)}${esc(p.web_name)}${p.is_captain ? ' <span class="cbadge">C</span>' : ""}</span>`).join("")}</div>
+      <div class="note">Picked fresh each week from scratch, £100m, no transfer costs: the benchmark the real squad is measured against. Season so far: model ${hist.reduce((a, t) => a + (num(t.actual_total) || 0), 0)}, template ${hist.reduce((a, t) => a + (num(t.template_total) || 0), 0)}, game average ${hist.reduce((a, t) => a + (num(t.game_average) || 0), 0)} over ${hist.length} scored weeks.</div>`;
+  } else bench.innerHTML = "";
+})();
 
-  if (!TEAM_HISTORY.length) {
-    intro.textContent = "";
-    content.innerHTML = `<p class="team-empty">No team picked yet -- run pick_team.py to select a squad for the next gameweek.</p>`;
-    return;
+// ---------- matches
+(function matches() {
+  const sec = document.getElementById("matches"), intro = document.getElementById("matches-intro"), lseg = document.getElementById("league-seg"), wseg = document.getElementById("week-seg"), tbody = document.querySelector("#match-table tbody");
+  const leagues = (LEAGUE_MATCHES && LEAGUE_MATCHES.leagues) || {};
+  const options = [];
+  if (MATCHES && MATCHES.fixtures && MATCHES.fixtures.length) options.push({ key: "PL", label: "Premier League", fixtures: MATCHES.fixtures, weeks: true, validation: null });
+  for (const [div, lg] of Object.entries(leagues)) { if (div === "E0" || !lg.fixtures || !lg.fixtures.length) continue; options.push({ key: div, label: lg.name, fixtures: lg.fixtures, weeks: false, validation: lg.validation }); }
+  if (!options.length) { sec.classList.add("hidden"); return; }
+  let cur = options[0], week = null;
+  lseg.innerHTML = options.map(o => `<button data-k="${o.key}" aria-pressed="${o === cur}">${esc(o.label)}</button>`).join("");
+  function render() {
+    lseg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.k === cur.key)));
+    let fx = cur.fixtures.slice();
+    if (cur.weeks) { const weeks = [...new Set(fx.map(f => f.event))].sort((a, b) => a - b); if (week === null || !weeks.includes(week)) week = weeks[0]; wseg.innerHTML = weeks.map(w => `<button data-w="${w}" aria-pressed="${w === week}">GW${w}</button>`).join(""); fx = fx.filter(f => f.event === week).sort((a, b) => (a.kickoff || "").localeCompare(b.kickoff || "")); }
+    else { wseg.innerHTML = ""; fx.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)); }
+    const v = cur.validation;
+    intro.textContent = cur.weeks ? `Dixon-Coles model on the clubs' expected goals. Validated on last season against closing odds: it closes about 86-90% of the gap between a naive guess and the bookmakers and agrees with the market favourite 86% of the time. It approaches the market; it does not beat it.` : (v ? `${cur.label}: shots-on-target proxy model. Last season it closed ${Math.round(v.gap_closed_pct)}% of the gap to the bookmakers and agreed with the market favourite ${Math.round(100 * v.favourite_agreement)}% of the time.` : cur.label);
+    tbody.innerHTML = fx.map(f => { const fav = Math.max(f.p_home, f.p_draw, f.p_away); const cell = (p, lab) => `<td class="num" style="${p === fav ? "font-weight:700;color:var(--accent)" : ""}">${Math.round(100 * p)}%</td>`;
+      const when = cur.weeks ? (f.kickoff ? new Date(f.kickoff).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "") : `${f.date} ${f.time || ""}`;
+      return `<tr><td><b>${esc(cur.weeks ? f.home_short : f.home)}</b> v <b>${esc(cur.weeks ? f.away_short : f.away)}</b><div class="sub">${esc(when)}</div></td>${cell(f.p_home)}${cell(f.p_draw)}${cell(f.p_away)}<td class="num">${fmt(f.xg_home)} – ${fmt(f.xg_away)}</td><td class="num">${Math.round(100 * f.p_over25)}%</td><td class="num">${Math.round(100 * f.p_cs_home)}%</td><td class="num">${Math.round(100 * f.p_cs_away)}%</td></tr>`; }).join("");
   }
+  lseg.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; cur = options.find(o => o.key === b.dataset.k); week = null; render(); });
+  wseg.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; week = Number(b.dataset.w); render(); });
+  render();
+  // ticker
+  const teams = [...new Set(PLAYERS.map(p => p.team_name))].sort();
+  const weeksN = META.max_weeks_ahead || 5;
+  const th = document.querySelector("#ticker thead"), tb = document.querySelector("#ticker tbody");
+  th.innerHTML = `<tr><th>Club</th>${Array.from({ length: weeksN }, (_, i) => `<th>GW${gw + i}</th>`).join("")}<th class="num">Avg</th></tr>`;
+  tb.innerHTML = teams.map(t => { const rows = PLAYERS.filter(p => p.team_name === t); const cells = []; let sum = 0, n = 0;
+    for (let w = 1; w <= weeksN; w++) { const fx = rows.filter(p => p.weeks_ahead === w).reduce((m, p) => { const k = `${p.fixture_index}`; if (!m[k]) m[k] = p; return m; }, {}); const list = Object.values(fx).sort((a, b) => a.fixture_index - b.fixture_index); cells.push(`<td>${list.map(fdrChip).join(" ")}</td>`); list.forEach(p => { if (!p.is_blank) { sum += p.difficulty; n++; } }); }
+    return `<tr><td><b>${esc(t)}</b></td>${cells.join("")}<td class="num">${n ? (sum / n).toFixed(1) : "–"}</td></tr>`; }).join("");
+})();
 
-  intro.textContent = "The model's own hypothetical squad -- what it would pick from scratch each gameweek to maximize predicted points within FPL's real budget, position, and club-limit rules. Not anyone's actual team; a benchmark it's tracked against below, and what \"My Team\"'s rating above is measured as a percentage of.";
-
-  const sorted = [...TEAM_HISTORY].sort((a, b) => b.event - a.event);
-  const current = sorted[0];
-  const starters = current.squad.filter(p => p.is_starter);
-  const bench = current.squad.filter(p => !p.is_starter);
-
-  let summaryHtml = `
-    <div class="team-summary">
-      <div><div class="big">GW ${current.event}${current.retrospective ? ' <span class="retro-tag" title="Built after the fact using only pre-season-available data -- not a real advance pick">RETRO</span>' : ""}</div><div class="label">Gameweek</div></div>
-      <div><div class="big">${fmt(current.predicted_total)}</div><div class="label">Predicted (XI + captain)</div></div>
-  `;
-  if (current.actual_total !== null && current.actual_total !== undefined) {
-    const diff = current.actual_total - current.predicted_total;
-    const cls = diff >= 0 ? "gap-positive" : "";
-    summaryHtml += `<div><div class="big ${cls}">${current.actual_total}</div><div class="label">Actual</div></div>`;
-  } else {
-    summaryHtml += `<div><div class="big" style="color:var(--ink-muted);font-size:16px;">Pending</div><div class="label">Actual (not finished)</div></div>`;
-  }
-  summaryHtml += `</div>`;
-
-  const historyHtml = sorted.length > 0 ? `
-    <div class="team-row-label" style="margin-top:24px;">History</div>
-    <div class="table-scroll">
-      <table class="team-history-table">
-        <thead><tr><th>GW</th><th class="num">Predicted</th><th class="num">Actual</th><th class="num">Diff</th></tr></thead>
-        <tbody>
-          ${sorted.map(e => {
-            const scored = e.actual_total !== null && e.actual_total !== undefined;
-            const diff = scored ? (e.actual_total - e.predicted_total) : null;
-            const diffCls = diff === null ? "" : diff >= 0 ? "diff-good" : "diff-bad";
-            return `<tr>
-              <td>GW${e.event}${e.retrospective ? ' <span class="retro-tag" title="Built after the fact using only pre-season-available data -- not a real advance pick">RETRO</span>' : ""}</td>
-              <td class="num">${fmt(e.predicted_total)}</td>
-              <td class="num">${scored ? e.actual_total : "pending"}</td>
-              <td class="num ${diffCls}">${scored ? (diff >= 0 ? "+" : "") + diff.toFixed(1) : "–"}</td>
-            </tr>`;
-          }).join("")}
-        </tbody>
-      </table>
-    </div>
-  ` : "";
-
-  content.innerHTML = `
-    ${summaryHtml}
-    <div class="team-row-label">Starting XI</div>
-    ${buildPitchHtml(starters)}
-    <div class="team-row-label">Bench</div>
-    <div class="team-players">${byPos(bench).map(benchChip).join("")}</div>
-    ${historyHtml}
-  `;
-}
-
-// ---------- my real team ----------
-function renderMyTeam() {
-  const intro = document.getElementById("my-team-intro");
-  const content = document.getElementById("my-team-content");
-
-  if (!MY_TEAM) {
-    intro.textContent = "";
-    content.innerHTML = `<p class="team-empty">No team linked yet -- run fetch_my_team.py to pull a real FPL squad in.</p>`;
-    return;
-  }
-
-  const horizon = MY_TEAM.horizon_gameweeks || 1;
-  const freeTransfers = MY_TEAM.free_transfers ?? 1;
-  intro.textContent = `Your real FPL squad, pulled from the FPL API. Two different horizons on purpose: the pitch below shows GW${MY_TEAM.upcoming_event} only, because picking an XI and bench order is a decision you remake every week, while the rating and transfer plan use ${horizon} gameweeks, because a transfer is a multi-week commitment. The plan is built around your actual ${freeTransfers} free transfer(s) -- whether to use them now, and whether a -4 hit for an extra one is worth it.`;
-
-  const starters = MY_TEAM.current_squad.filter(p => p.is_starter);
-  const bench = MY_TEAM.current_squad.filter(p => !p.is_starter);
-
-  // Captaincy is a bet on a haul, so each option shows the predicted mean and P(8+ points) from
-  // the dedicated haul classifier (bar). The 80% range that used to be the bar here spanned 0-13
-  // for every realistic option (GW5: Haaland 0.1-13.7, Fernandes 0.0-12.7) and carried no
-  // information. The recommendation itself comes from fetch_my_team.recommend_captain: the model's
-  // pick only overrides the most-owned starter when it clears a measured margin.
-  const captainHtml = (() => {
-    const candidates = starters.slice().sort((a, b) => b.predicted_points - a.predicted_points).slice(0, 4);
-    if (!candidates.length) return "";
-    const rec = MY_TEAM.captain_recommendation || null;
-    const maxProb = Math.max(...candidates.map(p => p.haul_prob || 0), 0.05);
-    const rows = candidates.map(p => {
-      const prob = p.haul_prob || 0;
-      const isRec = rec && p.id === rec.chosen_id;
-      return `
-        <div class="chip-bar-row" style="margin:6px 0;">
-          <span class="chip-bar-label" style="width:96px;">${esc(p.web_name)}${isRec ? ' <span title="Recommended captain" style="color:var(--gold);font-weight:700;">C</span>' : ""}</span>
-          <div class="chip-bar-track" style="position:relative;">
-            <div style="position:absolute; left:0; width:${Math.max(1, 100 * prob / maxProb)}%; height:100%; background:var(--accent); border-radius:4px; opacity:${isRec ? 1 : 0.55};"></div>
-          </div>
-          <span class="chip-bar-value" style="width:auto; font-size:11px;">${fmt(p.predicted_points)} pts · ${Math.round(100 * prob)}% haul · ${fmt(p.ownership_pct || 0, 1)}% owned${(p.p_goal_market != null && !Number.isNaN(p.p_goal_market)) ? ` · market ${Math.round(100 * p.p_goal_market)}% to score` : ""}</span>
-        </div>`;
-    }).join("");
-    const discountNotes = (MY_TEAM.discount_notes || []).map(n => `<div class="exp-empty" style="margin-top:6px;">${esc(n.note)}</div>`).join("");
-    const note = (rec ? `<div class="exp-empty" style="margin-top:6px;">${esc(rec.reason)}</div>` : "") + discountNotes;
-    return `
-      <div class="team-row-label" style="margin-top:16px;">Captain options <span style="color:var(--ink-muted);font-weight:400;text-transform:none;">-- predicted mean, chance of an 8+ haul (bar), ownership and, where priced, the bookmakers' anytime-scorer chance with the margin removed</span></div>
-      ${rows}
-      ${note}
-    `;
-  })();
-
-  const ratingHtml = `
-    <div class="team-summary">
-      <div><div class="big">${fmt(MY_TEAM.next_gw_predicted_total)}</div><div class="label">GW${MY_TEAM.upcoming_event} only (XI + captain)</div></div>
-      <div><div class="big">${fmt(MY_TEAM.rating_pct, 1)}%</div><div class="label">Rating vs. model's best, ${horizon} GW</div></div>
-      <div><div class="big">${freeTransfers}</div><div class="label">Free transfers available</div></div>
-      <div><div class="big">${fmtCost(MY_TEAM.bank * 10)}</div><div class="label">In the bank</div></div>
-      <div><div class="big">${fmtCost(MY_TEAM.squad_selling_value * 10)}</div><div class="label">Squad selling value${MY_TEAM.selling_price_shortfall ? ` (${fmtCost(MY_TEAM.selling_price_shortfall * 10)} under listed)` : ""}</div></div>
-    </div>
-  `;
-
-  const shrinkage = MY_TEAM.transfer_gain_shrinkage;
-  const rejectedNote = MY_TEAM.hit_rejected_as_marginal
-    ? ` A hit-paying option scored higher on raw numbers, but by less than the calibration can actually resolve — and a hit is irreversible, so it isn't recommended.`
-    : "";
-  const planHtml = (() => {
-    if (!MY_TEAM.recommended_transfers) {
-      return `
-        <div class="plan-banner plan-hold">
-          <strong>Recommendation: hold.</strong> No transfer combination found beats your current squad once weighed against ${horizon} gameweeks.
-          Banking takes you to <strong>${MY_TEAM.next_week_free_transfers_if_hold}</strong> free transfer(s) next week.${rejectedNote}
-        </div>
-      `;
-    }
-    return `
-      <div class="plan-banner ${MY_TEAM.hit_rejected_as_marginal ? "plan-hold" : "plan-use"}">
-        <strong>Recommendation: use ${MY_TEAM.recommended_transfers} transfer${MY_TEAM.recommended_transfers > 1 ? "s" : ""} now</strong>
-        for a net gain of <strong>+${fmt(MY_TEAM.recommended_net_gain, 2)} pts</strong> over ${horizon} GWs.${rejectedNote}
-      </div>
-    `;
-  })();
-
-  const transferCard = n => {
-    const options = MY_TEAM.transfer_scenarios[n] || [];
-    const hitNote = n > freeTransfers ? ` <span class="hit-tag">-${(n - freeTransfers) * 4}pt hit</span>` : "";
-    if (!options.length) {
-      return `<div class="card"><h3>${n} transfer${n > 1 ? "s" : ""}${hitNote}</h3><div class="exp-empty">No change beats your current squad.</div></div>`;
-    }
-    const optionsHtml = options.map((s, idx) => {
-      const moves = s.transfers_out.map((out, i) => {
-        const inP = s.transfers_in[i];
-        return `
-          <div class="transfer-row">
-            <span class="transfer-out">${esc(out.web_name)} <span class="cost">${fmtCost(out.now_cost)}</span>${priceTag(out)}</span>
-            <span class="transfer-arrow">→</span>
-            <span class="transfer-in">${esc(inP.web_name)} <span class="cost">${fmtCost(inP.now_cost)}</span>${priceTag(inP)}${leagueTag(inP)}</span>
-          </div>
-        `;
-      }).join("");
-      const gainCls = s.net_gain > 0 ? "gap-positive" : "";
-      const hitPart = s.hit_cost ? ` − ${s.hit_cost} hit` : "";
-      return `
-        <div class="transfer-option${idx > 0 ? " transfer-option-ranked" : ""}">
-          <div class="transfer-option-head">#${idx + 1} <span class="${gainCls}">net ${s.net_gain >= 0 ? "+" : ""}${fmt(s.net_gain, 2)}</span></div>
-          <div class="transfer-math">raw +${fmt(s.raw_gain, 2)} → discounted +${fmt(s.expected_gain, 2)}${hitPart}</div>
-          ${moves}
-        </div>
-      `;
-    }).join("");
-    return `
-      <div class="card">
-        <h3>${n} transfer${n > 1 ? "s" : ""}${hitNote} -- top ${options.length} option${options.length > 1 ? "s" : ""}</h3>
-        ${optionsHtml}
-      </div>
-    `;
-  };
-
-  // Use-them-or-bank-them. Every row is extra points over the SAME horizon, so a deferred move is
-  // charged for the week of gain it costs -- which is what makes banking comparable to acting at
-  // all. Previously holding was assumed to be worth exactly zero and could never win on merit.
-  const bankHtml = (() => {
-    const plans = MY_TEAM.bank_plans || [];
-    if (!plans.length) return "";
-    const rows = plans.slice(0, 8).map(p => {
-      const when = p.wait_weeks ? `Bank ${p.wait_weeks}wk` : "Act now";
-      const moves = p.transfers_out.map((o, i) => `${esc(o.web_name)} → ${esc(p.transfers_in[i].web_name)}${leagueTag(p.transfers_in[i])}`).join(", ");
-      return `
-        <tr class="${p.calibrated ? "" : "bank-uncal"}">
-          <td><b>${when}</b>, ${p.transfers} transfer${p.transfers > 1 ? "s" : ""} <span style="color:var(--ink-muted);">(${p.free_transfers_then} free)</span>${p.calibrated ? "" : ' <span class="bank-star" title="Not yet discounted for deferral risk — excluded from the recommendation">*</span>'}</td>
-          <td class="num">${fmt(p.raw_gain, 2)}</td>
-          <td class="num">${fmt(p.expected_gain, 2)}</td>
-          <td class="num">${p.hit_cost ? `<span style="color:var(--critical);">-${p.hit_cost}</span>` : "—"}</td>
-          <td class="num"><b>${p.net_gain > 0 ? "+" : ""}${fmt(p.net_gain, 2)}</b></td>
-          <td style="font-size:12px;">${moves}</td>
-        </tr>`;
-    }).join("");
-    const caveat = MY_TEAM.hold_uncalibrated
-      ? `<div class="exp-empty" style="margin-top:8px;">* Banking options are <b>not discounted yet</b> and are excluded from the recommendation.
-           A deferred gain rests on an assumption an immediate move never makes — that today's view of next week survives to next week.</div>`
-      : `<div class="exp-empty" style="margin-top:8px;">
-           Banked gains carry an extra <b>×${MY_TEAM.hold_shrinkage}</b> deferral discount on top of position shrinkage, because a deferred gain
-           rests on an assumption an immediate move never makes — that today's view of next week survives to next week. Measured over 440 paired
-           replays of last season in which both arms spend the same transfers over the same weeks: deferred gains realised 0.53 of their projection
-           against 0.71 for immediate ones, and harsher still in the low-gain range this tool usually operates in.
-           ${MY_TEAM.bank_rejected_as_marginal ? `<br><br><b>Banking ranked highest here but by less than ${fmt(MY_TEAM.hold_decision_margin, 0)} pts</b>, which is inside what the calibration can resolve
-             (measured edge +0.70, 90% CI [−0.99, +2.24], banking won 49% of paired replays) — so it is not recommended. On these numbers acting and banking are a genuine tie.` : ""}</div>`;
-    return `
-      <div class="team-row-label" style="margin-top:24px;">Use them or bank them
-        <span style="color:var(--ink-muted);font-weight:400;text-transform:none;">-- every option scored as extra points over the same next ${horizon} gameweeks, so waiting is charged for the week of gain it costs</span></div>
-      <div style="overflow-x:auto;">
-        <table class="bank-table">
-          <thead><tr><th>Plan</th><th class="num">Raw</th><th class="num">Discounted</th><th class="num">Hit</th><th class="num">Net</th><th>Move</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>${caveat}
-    `;
-  })();
-
-  // Free Hit / Wildcard timing. Two different shapes of question, rendered as two different
-  // widgets rather than one -- a Free Hit's whole value is a single-week spike (it reverts after),
-  // a Wildcard's is a persistent gap (it doesn't), and conflating them into one number would
-  // answer neither honestly.
-  // Compact squad listing for a chip's recommended XI/bench -- deliberately a plain table rather
-  // than the pitch graphic used for the real squad above: two of those side by side would be
-  // visually heavy, and this is a reference view for a hypothetical squad, not the primary one.
-  const chipSquadRows = squad => {
-    const rowHtml = p => `
-      <tr${p.is_starter ? "" : ' class="chip-squad-bench"'}>
-        <td><span class="pos-pill pos-${p.position}">${p.position}</span></td>
-        <td>${esc(p.web_name)}${p.is_captain ? ' <b title="Captain">(C)</b>' : ""}</td>
-        <td style="color:var(--ink-muted);">${esc(p.team_name)}</td>
-        <td class="num">${fmtCost(p.now_cost)}</td>
-        <td class="num">${fmt(p.predicted_points)}</td>
-      </tr>`;
-    const order = ["GK", "DEF", "MID", "FWD"];
-    const sorted = squad.slice().sort((a, b) =>
-      (a.is_starter === b.is_starter ? 0 : a.is_starter ? -1 : 1) ||
-      order.indexOf(a.position) - order.indexOf(b.position) || b.predicted_points - a.predicted_points);
-    return sorted.map(rowHtml).join("");
-  };
-  // Single-squad view (Free Hit only ever shows the best week's one squad).
-  const chipSquadTable = squad => {
-    if (!squad || !squad.length) return "";
-    return `
-      <details class="chip-squad-details">
-        <summary>See the squad</summary>
-        <table class="bank-table" style="margin-top:8px;">
-          <thead><tr><th></th><th>Player</th><th>Club</th><th class="num">Cost</th><th class="num">Pred.</th></tr></thead>
-          <tbody>${chipSquadRows(squad)}</tbody>
-        </table>
-      </details>`;
-  };
-  // Multi-option view (Wildcard) -- the top few squads are usually within a point or two of each
-  // other, and which is genuinely "best" also depends on things the model has no view of, like
-  // wanting a differential from a mini-league, so all options are shown, not just the top one.
-  const chipSquadOptions = options => {
-    if (!options || !options.length) return "";
-    const blocks = options.map((opt, i) => `
-      <details class="chip-squad-details"${i === 0 ? " open" : ""}>
-        <summary>Option ${i + 1} — ${fmt(opt.true_total)} pts (weekly-optimal captaincy)</summary>
-        <table class="bank-table" style="margin-top:8px;">
-          <thead><tr><th></th><th>Player</th><th>Club</th><th class="num">Cost</th><th class="num">Pred.</th></tr></thead>
-          <tbody>${chipSquadRows(opt.squad)}</tbody>
-        </table>
-      </details>`).join("");
-    return `<div style="margin-top:10px;">${blocks}</div>`;
-  };
-
-  const chipHtml = (() => {
-    const ct = MY_TEAM.chip_timing;
-    if (!ct || !ct.free_hit || !ct.free_hit.length) return "";
-    const fhGaps = ct.free_hit.map(w => w.gap);
-    const fhFlat = (Math.max(...fhGaps) - Math.min(...fhGaps)) < 2.0;
-    const fhBest = ct.best_free_hit_week;
-    const fhRows = ct.free_hit.slice().sort((a, b) => a.event - b.event).map(w => `
-      <div class="chip-bar-row">
-        <span class="chip-bar-label">GW${w.event}</span>
-        <div class="chip-bar-track"><div class="chip-bar-fill ${w === fhBest ? "chip-bar-best" : ""}" style="width:${Math.max(2, 100 * w.gap / fhBest.gap)}%;"></div></div>
-        <span class="chip-bar-value">${w.gap > 0 ? "+" : ""}${fmt(w.gap, 1)}</span>
-      </div>`).join("");
-
-    const wc = ct.wildcard_now;
-    const wcLast = ct.wildcard && ct.wildcard.length ? ct.wildcard[ct.wildcard.length - 1] : null;
-    const wcRows = (ct.wildcard || []).slice().sort((a, b) => a.event - b.event).map(w => `
-      <div class="chip-bar-row">
-        <span class="chip-bar-label">GW${w.event}</span>
-        <div class="chip-bar-track"><div class="chip-bar-fill chip-bar-wc" style="width:${Math.max(2, 100 * Math.max(0, w.gap_per_week) / Math.max(0.1, wc.gap_per_week))}%;"></div></div>
-        <span class="chip-bar-value">${w.gap_per_week > 0 ? "+" : ""}${fmt(w.gap_per_week, 1)}/wk</span>
-      </div>`).join("");
-
-    const firstSet = (MY_TEAM.first_set_chips || []);
-    const firstSetHtml = firstSet.length ? `
-      <div class="exp-empty" style="margin:8px 0 12px;">
-        <b>First-set chips expire at the GW19 deadline.</b> No blank or double before then, so each unused chip is worth its single-week value in the best ordinary week; the pick is re-checked every week as the horizon rolls.
-        ${firstSet.map(a => `<div style="margin-top:4px;"><b>${esc(a.label)}</b>: <b>${esc(a.action)}</b> — best visible GW${a.best_event} = ${fmt(a.best_value, 1)} pts${a.extra ? ` (${esc(a.extra)})` : ""}. ${esc(a.reason)}. By week: ${a.weeks.map(w => `GW${w.event} ${fmt(w.value, 1)}`).join(", ")}</div>`).join("")}
-      </div>` : "";
-    return `
-      <div class="team-row-label" style="margin-top:24px;">Chip timing
-        <span style="color:var(--ink-muted);font-weight:400;text-transform:none;">-- only within the model's ${ct.horizon_weeks}-week horizon; a later blank or double will not appear here until it enters that window</span></div>
-      ${firstSetHtml}
-      <div class="chip-grid">
-        <div class="chip-card">
-          <div class="chip-card-title">Free Hit <span class="chip-card-sub">reverts after one week -- needs a real single-week spike</span></div>
-          ${fhRows}
-          <div class="exp-empty" style="margin-top:8px;">
-            ${fhFlat
-              ? `No standout week yet (${fmt(Math.min(...fhGaps), 1)} to +${fmt(Math.max(...fhGaps), 1)} across the window) — expected this early, before blanks/doubles from cup exits and fixture pile-ups show up.`
-              : `Best so far: <b>GW${fhBest.event}</b>, ${fhBest.optimal.toFixed(1)} unconstrained vs ${fhBest.current.toFixed(1)} for your saved squad.`}
-          </div>
-          ${chipSquadTable(ct.best_free_hit_squad)}
-        </div>
-        <div class="chip-card">
-          <div class="chip-card-title">Wildcard <span class="chip-card-sub">permanent -- needs the gap to persist, not spike once</span></div>
-          ${wcRows}
-          <div class="exp-empty" style="margin-top:8px;">
-            Playing it now nets <b>${wc.gap > 0 ? "+" : ""}${fmt(wc.gap, 1)} pts</b> over the ${wc.weeks_remaining} visible weeks (${fmt(wc.gap_per_week, 1)}/week) — the same gap as your rating vs the model's best-possible squad.
-            ${ct.wildcard_gap_fading
-              ? ` But it is <b>fading</b> across the window (down to ${fmt(wcLast.gap_per_week, 1)}/week by the last week visible) — some of it may be a short-term blip rather than a structural problem.`
-              : ` That gap holds up rather than fading — a steadier sign it reflects a real squad problem, not a one-off.`}
-          </div>
-          ${chipSquadOptions(ct.wildcard_now_options)}
-        </div>
-      </div>
-    `;
-  })();
-
-  const transferCounts = Object.keys(MY_TEAM.transfer_scenarios).map(Number).sort((a, b) => a - b);
-
-  content.innerHTML = `
-    ${ratingHtml}
-    ${planHtml}
-    <div class="team-row-label">Starting XI <span style="color:var(--ink-muted);font-weight:400;text-transform:none;">-- GW${MY_TEAM.upcoming_event} only, and the XI/captain that maximises it. This is the lineup decision, so it deliberately ignores the ${horizon}-gameweek view the transfer plan below uses</span></div>
-    ${buildPitchHtml(starters)}
-    ${captainHtml}
-    <div class="team-row-label">Bench <span style="color:var(--ink-muted);font-weight:400;text-transform:none;">-- ordered best first for GW${MY_TEAM.upcoming_event}, so the top one is your first autosub</span></div>
-    <div class="team-players">${bench.slice().sort((a, b) => b.predicted_points - a.predicted_points).map(benchChip).join("")}</div>
-    <div class="team-row-label" style="margin-top:24px;">Transfer Plan <span style="color:var(--ink-muted);font-weight:400;text-transform:none;">-- raw gains are discounted to ${fmt(100 * shrinkage, 0)}% before any hit is subtracted, because measuring last season showed only about that much of a predicted transfer gain actually materialises</span></div>
-    <div class="transfer-plan-grid">
-      ${transferCounts.map(transferCard).join("")}
-    </div>
-    ${bankHtml}
-    ${chipHtml}
-  `;
-}
-
-renderPositionChips();
-renderScatter();
-renderHorizonOptions();
-renderFullTable();
-renderFiPositionChips();
-renderFeatureImportance();
-renderFixtureTicker();
-renderTeam();
-renderMyTeam();
+// ---------- method
+(function method() {
+  const notes = document.getElementById("method-notes"), feats = document.getElementById("features");
+  notes.innerHTML = `<div class="card-title"><h3>How the numbers are made</h3></div>
+    <div class="note"><b>Points.</b> One LightGBM model per position on ${(META.training_rows_total || 0).toLocaleString()} player-matches (${(META.training_rows_current_season || 0).toLocaleString()} this season, the rest last season's archive): lagged form, xG and xA, defensive actions, BPS and ICT, team and opponent xG form, fixture, price, set-piece duty, points track record. Recency-weighted. A playing-time multiplier discounts anyone not averaging a full match.</div>
+    <div class="note"><b>Ranges and hauls.</b> 10th/90th percentile models with a conformal margin checked live every week; a separate classifier for the chance of 8+ points.</div>
+    <div class="note"><b>Transfers.</b> A squad optimiser over the next ${MY_TEAM ? MY_TEAM.horizon_gameweeks : 5} gameweeks, captain included. Gains are discounted by position (defenders deliver most of a predicted gain, forwards least, measured on last season) before any hit is subtracted. Banking is scored on the same scale.</div>
+    <div class="note"><b>Captain.</b> Follows the most-owned player in the XI unless the model's pick beats him by its calibrated margin. The crowd has out-captained every method this season; the rule exists so the model only overrides it when it has earned it.</div>
+    <div class="note"><b>Other views.</b> Bookmakers' anytime-scorer and assist prices (margin removed) and a model of what the elite managers buy. Both are shown next to the model and scored live; neither changes a recommendation until four scored weeks show a clear win.</div>`;
+  const byPos = {}; for (const f of FEATURES) (byPos[f.position] ||= []).push(f);
+  feats.innerHTML = `<div class="card-title"><h3>What each model leans on</h3></div>` + ["GK", "DEF", "MID", "FWD"].map(pos => { const top = (byPos[pos] || []).slice(0, 5); const mx = Math.max(...top.map(f => f.importance_gain_pct), 1);
+    return `<div class="kicker" style="margin-top:10px">${pos}</div>${top.map(f => `<div class="why-row"><span>${esc(f.feature)}</span><div class="track"><i style="left:0;width:${100 * f.importance_gain_pct / mx}%;background:var(--accent)"></i></div></div>`).join("")}`; }).join("");
+  document.getElementById("foot").textContent = `Data: FPL API, the Fantasy-Premier-League archive on GitHub, Understat when available, football-data.co.uk, The Odds API. Built ${META.generated_at ? new Date(META.generated_at).toLocaleString() : ""}. Refreshed by hand before each deadline; nothing here runs on a schedule.`;
+})();
 </script>
 </body>
 </html>

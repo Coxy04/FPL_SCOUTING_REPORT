@@ -18,6 +18,7 @@ MY_TEAM_FILE = Path("my_fpl_team.json")
 MATCHES_FILE = Path("fpl_ml_match_predictions.json")
 LEAGUES_FILE = Path("fpl_ml_leagues_predictions.json")
 ELITE_FILE = Path("fpl_ml_elite_interest.json")
+SCORECARD_FILE = Path("fpl_ml_live_scorecard.json")
 OUTPUT_FILE = Path("docs/index.html")
 
 PLAYER_COLUMNS = [
@@ -91,6 +92,7 @@ def build():
     matches = json.loads(MATCHES_FILE.read_text()) if MATCHES_FILE.exists() else None
     leagues = json.loads(LEAGUES_FILE.read_text(encoding="utf-8")) if LEAGUES_FILE.exists() else None
     elite = json.loads(ELITE_FILE.read_text(encoding="utf-8")) if ELITE_FILE.exists() else None
+    scorecard = json.loads(SCORECARD_FILE.read_text(encoding="utf-8")) if SCORECARD_FILE.exists() else None
 
     template = Path("dashboard_template.html").read_text(encoding="utf-8")
     html = (
@@ -103,6 +105,7 @@ def build():
         .replace("__MATCHES_JSON__", safe_json(matches))
         .replace("__LEAGUES_JSON__", safe_json(leagues))
         .replace("__ELITE_JSON__", safe_json(elite))
+        .replace("__SCORECARD_JSON__", safe_json(scorecard))
     )
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(html, encoding="utf-8")

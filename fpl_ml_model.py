@@ -1467,6 +1467,7 @@ def main():
         "predicted_players": int(len(nearest)),
         "gems_found": int(len(gems)),
         "next_event": int(nearest["event"].min()) if len(nearest) else None,
+        "deadline_time": target["deadline_time"],
         "max_weeks_ahead": int(upcoming["weeks_ahead"].max()) if len(upcoming) else 0,
         "top_feature_by_position": {
             position: {

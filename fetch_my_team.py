@@ -973,7 +973,14 @@ def main():
     global LOCKED_IDS
     # A wildcard or free hit is a squad reset, not fifteen conviction buys -- without this
     # exclusion the GW4 wildcard locked ten players for three weeks.
-    chips_log = session.get(f"{BASE_URL}/entry/{MY_TEAM_ID}/history/", timeout=30).json().get("chips", [])
+    history_json = session.get(f"{BASE_URL}/entry/{MY_TEAM_ID}/history/", timeout=30).json()
+    chips_log = history_json.get("chips", [])
+    # Nathan's own season, week by week, against the game average: the scoreboard the dashboard
+    # tracks from here (points minus average, rolling five weeks) instead of weekly rank swings.
+    game_average = {e["id"]: e.get("average_entry_score") for e in bootstrap["events"]}
+    my_history = [{"event": r["event"], "points": r["points"], "hit": r["event_transfers_cost"], "net": r["points"] - r["event_transfers_cost"],
+                   "bench": r["points_on_bench"], "rank": r["overall_rank"], "total": r["total_points"], "average": game_average.get(r["event"])}
+                  for r in history_json.get("current", [])]
     chip_events = {c["event"] for c in chips_log if c["name"] in ROLLOVER_CHIPS}
     first_set_used = {c["name"] for c in chips_log if c.get("event", 0) <= FIRST_CHIP_SET_LAST_EVENT}
     recent_in = {t["element_in"] for t in transfers_log
@@ -1219,9 +1226,10 @@ def main():
     # permanent. Fine to print to the console for a local sanity check, not fine to publish.
     manager_name = f"{entry.get('player_first_name', '')} {entry.get('player_last_name', '')}".strip()
     output = {
-        "team_id": MY_TEAM_ID,
         "event": event,
         "upcoming_event": upcoming_event,
+        "my_history": my_history,
+        "chips_used": [{"name": c["name"], "event": c["event"]} for c in chips_log],
         "horizon_gameweeks": HORIZON_GAMEWEEKS,
         "bank": bank_raw / 10,
         "team_value": team_value_raw / 10,
