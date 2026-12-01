@@ -127,7 +127,7 @@ def pick_squad(players, budget=BUDGET, value_key="predicted_points"):
 # for the main player table. Anything reading these fields off a >1-week horizon call is a bug.
 DISPLAY_COLUMNS = ["team_code", "opponent_name", "opponent_short_name", "opponent_code", "was_home",
                    "difficulty", "predicted_points_low", "predicted_points_high", "haul_prob", "ownership_pct", "season_ppg",
-                   "p_goal_market", "xpts_attack_market"]
+                   "p_goal_market", "xpts_attack_market", "elite_interest"]
 
 
 def load_nearest_players(predictions, horizon=1, start_week=1):

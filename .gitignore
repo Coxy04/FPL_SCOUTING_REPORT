@@ -34,3 +34,6 @@ elite_cache/
 fpl_ml_elite_study.json
 fpl_ml_elite_study_deep.json
 fpl_ml_elite_leading.json
+fpl_ml_api_features_ablation.json
+fpl_ml_elite_interest.json
+fpl_ml_elite_interest.csv

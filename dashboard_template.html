@@ -549,6 +549,17 @@
     </div>
   </details>
 
+  <details class="ref-section" id="elite-radar-section">
+    <summary><h2>Elite Radar</h2><span class="summary-hint">Who the top-tier managers look likely to buy this week, and the first-wave screen</span></summary>
+    <p class="section-intro" id="elite-radar-intro"></p>
+    <div class="ticker-scroll">
+      <table class="ticker" id="elite-radar">
+        <thead><tr><th>Player</th><th>Pos</th><th class="num">Price</th><th class="num">Owned</th><th class="num">Flow last wk</th><th class="num">Pts last 3</th><th class="num">xGI last 3</th><th class="num">BPS last 3</th><th class="num">Model rank</th><th class="num">Elite interest</th><th>First wave</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </details>
+
   <details class="ref-section">
     <summary><h2>Fixture Ticker</h2><span class="summary-hint">Which clubs have a good run coming up</span></summary>
     <p class="section-intro">Every club's next 5 gameweeks at a glance — green is easy, red is hard, per FPL's own difficulty rating. Useful for timing transfers around a good or bad run, rather than picking one player at a time.</p>
@@ -585,6 +596,7 @@ const TEAM_HISTORY = __TEAM_HISTORY_JSON__;
 const MY_TEAM = __MY_TEAM_JSON__;
 const MATCHES = __MATCHES_JSON__;
 const LEAGUE_MATCHES = __LEAGUES_JSON__;
+const ELITE = __ELITE_JSON__;
 
 function fmt(n, d = 1) { return (typeof n === "number" && !isNaN(n)) ? n.toFixed(d) : "–"; }
 function fmtCost(c) { return "£" + (c / 10).toFixed(1) + "m"; }
@@ -967,6 +979,39 @@ function renderFixtureTicker() {
 // walk-forward on 2025-26 against bookmaker closing odds: log loss 1.036 vs the market's 1.020 and
 // a naive 1.086, agreeing with the market favourite 86% of the time. It approaches the market;
 // it does not beat it, and no line here should be read as a betting edge.
+// Elite Radar (elite_interest.py). A LightGBM trained on this season's 150-manager elite sample:
+// for each player, the chance that the top tiers buy him this week, from last-3 xGI/BPS/ICT,
+// ownership and its change, transfer flow, price, fixture swing and our own model rank. On its
+// holdout it ranked the NEXT FIVE WEEKS' points better than the points model (0.35 vs 0.24,
+// GW9-12) -- a lead, not a proof. Shown next to the model; it does not change any recommendation
+// until the live scorecard has four scored weeks.
+(function renderEliteRadar() {
+  const section = document.getElementById("elite-radar-section");
+  if (!ELITE || !ELITE.top || !ELITE.top.length) { if (section) section.style.display = "none"; return; }
+  const h = ELITE.holdout || {};
+  const intro = document.getElementById("elite-radar-intro");
+  intro.textContent = `GW${ELITE.event}. Trained on ${ELITE.labelled_rows} player-gameweeks of what ${ELITE.managers} managers at ranks 1-50, ~10k and ~100k actually bought.`
+    + (h.weeks ? ` Holdout ${h.weeks}: ${Math.round(100 * (h.top10_precision || 0))}% of its weekly top ten were real elite buys; it ranked the next five weeks' points at ${h.rho_next5_interest} against ${h.rho_next5_points_model} for the points model.` : "")
+    + ` First wave = under ${ELITE.first_wave_rule.own_pct_max}% owned, xGI ≥ ${ELITE.first_wave_rule.xgi_last3_min} and BPS ≥ ${ELITE.first_wave_rule.bps_last3_min} over the last three, 180+ minutes, money already arriving: the profile of the elite buys the crowd then followed.`;
+  const wave = new Set((ELITE.first_wave || []).map(p => p.id));
+  const rows = ELITE.top.slice();
+  for (const p of (ELITE.first_wave || [])) if (!rows.some(r => r.id === p.id)) rows.push(p);
+  const tbody = document.querySelector("#elite-radar tbody");
+  tbody.innerHTML = rows.map(p => `<tr>
+    <td>${esc(p.web_name)} <span style="color:var(--ink-muted)">${esc(p.team_name || "")}</span></td>
+    <td>${esc(p.position)}</td>
+    <td class="num">£${fmt(p.price, 1)}m</td>
+    <td class="num">${fmt(p.own_pct_prev, 1)}%</td>
+    <td class="num">${p.flow_prev_pct > 0 ? "+" : ""}${fmt(p.flow_prev_pct, 2)}%</td>
+    <td class="num">${fmt(p.pts_last3, 0)}</td>
+    <td class="num">${fmt(p.xgi_last3, 2)}</td>
+    <td class="num">${fmt(p.bps_last3, 0)}</td>
+    <td class="num">${p.model_rank_in_pos != null && !Number.isNaN(p.model_rank_in_pos) ? fmt(p.model_rank_in_pos, 0) : "–"}</td>
+    <td class="num"><b>${Math.round(100 * p.elite_interest)}%</b></td>
+    <td>${wave.has(p.id) ? "yes" : ""}</td>
+  </tr>`).join("");
+})();
+
 (function renderMatchOutlook() {
   const section = document.getElementById("match-outlook-section");
   const hasPL = MATCHES && MATCHES.fixtures && MATCHES.fixtures.length;

@@ -109,6 +109,11 @@ FEATURES = [
     "is_corner_taker",
     "points_form",
     "season_ppg",
+    "bps",
+    "ict_index",
+    "threat",
+    "creativity",
+    "starts",
     "position_GK",
     "position_DEF",
     "position_MID",
@@ -129,6 +134,13 @@ POSITION_FEATURES = [f for f in FEATURES if not f.startswith("position_")]
 #   season_ppg  -- season-to-date points per appearance (minutes > 0), shifted; 0 before the first
 # ablation_ppg_features.py is the evidence for keeping them.
 PPG_FEATURES = ["points_form", "season_ppg"]
+
+# Free FPL-API match stats that were never features: bonus-point-system score, the ICT index with
+# its threat and creativity components, and starts (vs sub appearances). elite_leading_indicators.py
+# found ICT last-3 and BPS last-3 were the top predictors of elite-manager interest, and that
+# interest out-ranked the production model on the next five weeks (0.35 vs 0.24, GW9-12 2026-27).
+# Lagged like every other match stat. ablation_api_features.py is the replay evidence.
+API_FEATURES = ["bps", "ict_index", "threat", "creativity", "starts"]
 
 # ablation_ppg_features.py (deployment replay, 8 cutoffs) and backtest_model.py both came back a
 # wash overall: next-week cross-position rho 0.111 -> 0.117, five-week-sum rho 0.375 -> 0.363 with
@@ -758,6 +770,11 @@ def build_prior_season_rows(merged_gw, difficulty_lookup, team_names, id_map, te
                 "recoveries": row.recoveries,
                 "tackles": row.tackles,
                 "defensive_contribution": row.defensive_contribution,
+                "bps": row.bps,
+                "ict_index": row.ict_index,
+                "threat": row.threat,
+                "creativity": row.creativity,
+                "starts": row.starts,
                 "points_form": row.points_form,
                 "season_ppg": row.season_ppg,
                 "own_days_rest": own_rest,
@@ -810,6 +827,11 @@ def add_features(frame):
         "is_corner_taker",
         "points_form",
         "season_ppg",
+        "bps",
+        "ict_index",
+        "threat",
+        "creativity",
+        "starts",
     ]
     for column in numeric:
         frame[column] = pd.to_numeric(frame[column], errors="coerce").fillna(0)
@@ -830,6 +852,7 @@ def add_features(frame):
 LAGGED_MATCH_STATS = [
     "minutes", "expected_goals", "expected_assists", "expected_goals_conceded", "bonus",
     "clearances_blocks_interceptions", "recoveries", "tackles", "defensive_contribution", "saves",
+    "bps", "ict_index", "threat", "creativity", "starts",
 ]
 
 
@@ -985,6 +1008,11 @@ def build_training_rows(elements, fixtures, teams, session, team_form_lookup, un
                     "recoveries": lagged["recoveries"],
                     "tackles": lagged["tackles"],
                     "defensive_contribution": lagged["defensive_contribution"],
+                    "bps": lagged["bps"],
+                    "ict_index": lagged["ict_index"],
+                    "threat": lagged["threat"],
+                    "creativity": lagged["creativity"],
+                    "starts": lagged["starts"],
                     "points_form": lagged["points_form"],
                     "season_ppg": lagged["season_ppg"],
                     "own_days_rest": own_rest,
@@ -1036,7 +1064,7 @@ def recent_player_features(elements, fixtures, teams, session, current_team_form
         if not history:
             continue
         history_frame = pd.DataFrame(history)
-        for column in ("expected_goals", "expected_assists", "expected_goals_conceded"):
+        for column in ("expected_goals", "expected_assists", "expected_goals_conceded", "ict_index", "threat", "creativity", "influence", "bps", "starts"):
             if column in history_frame:
                 history_frame[column] = pd.to_numeric(history_frame[column], errors="coerce")
         averages = history_frame.mean(numeric_only=True).to_dict()
@@ -1088,6 +1116,11 @@ def recent_player_features(elements, fixtures, teams, session, current_team_form
             "recoveries": averages.get("recoveries", 0),
             "tackles": averages.get("tackles", 0),
             "defensive_contribution": averages.get("defensive_contribution", 0),
+            "bps": averages.get("bps", 0),
+            "ict_index": averages.get("ict_index", 0),
+            "threat": averages.get("threat", 0),
+            "creativity": averages.get("creativity", 0),
+            "starts": averages.get("starts", 0),
             "saves": averages.get("saves", 0),
             "xa90": player_stats.get("xa90", 0),
             "xgchain90": player_stats.get("xgchain90", 0),

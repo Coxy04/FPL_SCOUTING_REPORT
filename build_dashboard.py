@@ -17,6 +17,7 @@ TEAM_HISTORY_FILE = Path("fpl_ml_team_history.jsonl")
 MY_TEAM_FILE = Path("my_fpl_team.json")
 MATCHES_FILE = Path("fpl_ml_match_predictions.json")
 LEAGUES_FILE = Path("fpl_ml_leagues_predictions.json")
+ELITE_FILE = Path("fpl_ml_elite_interest.json")
 OUTPUT_FILE = Path("docs/index.html")
 
 PLAYER_COLUMNS = [
@@ -25,7 +26,7 @@ PLAYER_COLUMNS = [
     "predicted_points", "predicted_points_low", "predicted_points_high",
     "predicted_points_5gw", "points_per_million",
     "season_points", "recent_points_avg", "season_ppg",
-    "p_goal_market", "xg_market", "xa_market", "xpts_attack_market",
+    "p_goal_market", "xg_market", "xa_market", "xpts_attack_market", "elite_interest",
     "underperformance_gap", "ownership_pct", "goals_vs_npxg90",
     "minutes", "minutes_sd", "expected_goals", "expected_assists",
     "expected_goals_conceded", "difficulty", "team_xg_for_form",
@@ -89,6 +90,7 @@ def build():
     my_team = json.loads(MY_TEAM_FILE.read_text()) if MY_TEAM_FILE.exists() else None
     matches = json.loads(MATCHES_FILE.read_text()) if MATCHES_FILE.exists() else None
     leagues = json.loads(LEAGUES_FILE.read_text(encoding="utf-8")) if LEAGUES_FILE.exists() else None
+    elite = json.loads(ELITE_FILE.read_text(encoding="utf-8")) if ELITE_FILE.exists() else None
 
     template = Path("dashboard_template.html").read_text(encoding="utf-8")
     html = (
@@ -100,6 +102,7 @@ def build():
         .replace("__MY_TEAM_JSON__", safe_json(my_team))
         .replace("__MATCHES_JSON__", safe_json(matches))
         .replace("__LEAGUES_JSON__", safe_json(leagues))
+        .replace("__ELITE_JSON__", safe_json(elite))
     )
     OUTPUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(html, encoding="utf-8")

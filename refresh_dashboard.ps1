@@ -51,6 +51,13 @@ Write-Host "`nFetching player-level bookmaker odds for the next gameweek..." -Fo
 & ".\fpl_env\Scripts\python.exe" player_odds.py
 if ($LASTEXITCODE -ne 0) { Write-Host "player_odds.py failed -- continuing without market odds" -ForegroundColor Yellow }
 
+# Elite interest: refreshes the 150-manager elite sample and predicts who they buy this week, plus the
+# first-wave screen (see elite_interest.py). Evidence next to the model, not an input, until the live
+# scorecard has four scored weeks. Non-fatal.
+Write-Host "`nScoring elite interest and the first-wave screen..." -ForegroundColor Cyan
+& ".\fpl_env\Scripts\python.exe" elite_interest.py
+if ($LASTEXITCODE -ne 0) { Write-Host "elite_interest.py failed -- continuing without it" -ForegroundColor Yellow }
+
 Write-Host "`nScoring past picks / picking this gameweek's team..." -ForegroundColor Cyan
 & ".\fpl_env\Scripts\python.exe" pick_team.py
 if ($LASTEXITCODE -ne 0) { throw "pick_team.py failed" }

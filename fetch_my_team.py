@@ -1335,7 +1335,9 @@ def main():
         # signal of its own (see PPG_FEATURES), so a sale of a high-PPG player should be visible
         # as exactly that -- De Cuyper (6.9 PPG) -> Silva (4.4) was offered in GW12 as "+13".
         ppg = f" [PPG {out_player.get('season_ppg') or 0:.1f} -> {in_player.get('season_ppg') or 0:.1f}]"
-        return f"{out_player['web_name']} -> {in_player['web_name']}{league_note(in_player)}{ppg}"
+        ei = in_player.get("elite_interest")
+        elite = f" [elite interest {100 * ei:.0f}%]" if ei is not None and ei == ei else ""
+        return f"{out_player['web_name']} -> {in_player['web_name']}{league_note(in_player)}{ppg}{elite}"
 
     if league:
         print(f"  League context: {league['top_n']} rivals ahead of you in \"{league['league_name']}\" "

@@ -347,7 +347,7 @@ def score_live_snapshots(session):
             continue
         snap = pd.read_csv(path)
         snap = snap[(snap["weeks_ahead"] == 1) & (snap["is_blank"].astype(str).str.lower() != "true")]
-        for column in ("quantile_margin", "xpts_attack_market"):
+        for column in ("quantile_margin", "xpts_attack_market", "elite_interest"):
             if column not in snap.columns:
                 snap[column] = np.nan
         agg = snap.groupby("id", as_index=False).agg(
@@ -357,6 +357,7 @@ def score_live_snapshots(session):
             margin=("quantile_margin", "sum"), market=("xpts_attack_market", "sum", ),
         )
         agg["market"] = snap.groupby("id")["xpts_attack_market"].sum(min_count=1).reindex(agg["id"]).to_numpy()
+        agg["interest"] = snap.groupby("id")["elite_interest"].first().reindex(agg["id"]).to_numpy()
         live = get_json_with_retry(session, f"{BASE_URL}/event/{gw}/live/")["elements"]
         points = {e["id"]: e["stats"]["total_points"] for e in live}
         minutes = {e["id"]: e["stats"]["minutes"] for e in live}
@@ -377,6 +378,11 @@ def score_live_snapshots(session):
         priced = played[played["market"].notna()]
         market_captain = agg.loc[agg["market"].idxmax()] if agg["market"].notna().any() else None
         market_rho = spearman(priced["market"], priced["actual"]) if len(priced) >= 20 else None
+        # Elite interest (elite_interest.py): a five-week signal, scored here on next-week points among
+        # the startable pool the same way as the model, so the live scorecard can say whether it adds.
+        rated = played[played["interest"].notna()]
+        interest_rho = spearman(rated["interest"], rated["actual"]) if len(rated) >= 20 else None
+        model_rho_rated = spearman(rated["pred"], rated["actual"]) if len(rated) >= 20 else None
         model_rho_priced = spearman(priced["pred"], priced["actual"]) if len(priced) >= 20 else None
         per_gw.append({
             "event": gw,
@@ -395,6 +401,8 @@ def score_live_snapshots(session):
             "market_spearman": None if market_rho is None else round(market_rho, 3),
             "model_spearman_on_priced": None if model_rho_priced is None else round(model_rho_priced, 3),
             "priced_players": int(len(priced)),
+            "elite_interest_spearman": None if interest_rho is None else round(interest_rho, 3),
+            "model_spearman_on_rated": None if model_rho_rated is None else round(model_rho_rated, 3),
             "game_average": finished[gw].get("average_entry_score"),
         })
         played_rows.append(played)
@@ -520,7 +528,8 @@ def main():
                   f"most-owned {g['template_captain']['web_name']} {g['template_captain']['actual']}, "
                   f"best {g['best_captain']['web_name']} {g['best_captain']['actual']}"
                   + (f" | market: captain {g['market_captain']['web_name']} {g['market_captain']['actual']}, "
-                     f"rho {g['market_spearman']} vs model {g['model_spearman_on_priced']} on {g['priced_players']} priced" if g.get("market_captain") else ""))
+                     f"rho {g['market_spearman']} vs model {g['model_spearman_on_priced']} on {g['priced_players']} priced" if g.get("market_captain") else "")
+                  + (f" | elite interest rho {g['elite_interest_spearman']} vs model {g['model_spearman_on_rated']}" if g.get("elite_interest_spearman") is not None else ""))
         p = live["pooled"]
         print(f"  Pooled: pool Spearman {p['spearman_pool']}, bias {p['pool_bias']:+.2f}; captain pts model {p['model_captain_pts']} "
               f"vs most-owned {p['template_captain_pts']} vs best {p['best_captain_pts']}")
