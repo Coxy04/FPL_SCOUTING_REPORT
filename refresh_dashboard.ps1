@@ -15,7 +15,7 @@ $TUNE_EVERY_DAYS = 28
 # Regression tests first (tests/test_core.py, no network): a broken change stops the run here,
 # before anything is retrained, rewritten or published.
 Write-Host "Running regression tests..." -ForegroundColor Cyan
-& ".pl_env\Scripts\python.exe" -W ignore -m unittest discover -s tests
+& ".\fpl_env\Scripts\python.exe" -W ignore -m unittest discover -s tests
 if ($LASTEXITCODE -ne 0) { throw "tests failed -- nothing refreshed" }
 
 Write-Host "`nBacktesting current accuracy..." -ForegroundColor Cyan
