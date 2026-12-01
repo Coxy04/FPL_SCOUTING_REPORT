@@ -871,7 +871,15 @@ def main():
     # upcoming gameweek are in /transfers/ straight away, so apply them: otherwise a run made after
     # Nathan has pulled the trigger on a move re-recommends it, and the free-transfer count is wrong.
     transfers_log = session.get(f"{BASE_URL}/entry/{MY_TEAM_ID}/transfers/", timeout=30).json()
-    pending = [t for t in transfers_log if t.get("event") == upcoming_event]
+    # Only transfers for a gameweek whose squad has NOT locked yet are pending. If the predictions
+    # file still targets the locked gameweek (a run between the deadline and the next refresh), the
+    # picks already contain those transfers, and applying them again double-counts the money and
+    # the free transfer: on 2026-12-01 it showed a GBP 12.8m bank and 0 free transfers when the
+    # truth was GBP 6.5m and 1, because Haaland -> Isak was applied on top of a squad with Isak in it.
+    pending = [t for t in transfers_log if t.get("event") == upcoming_event and upcoming_event > event]
+    if upcoming_event <= event:
+        print(f"WARNING: predictions target GW{upcoming_event} but the squad is already locked for GW{event} -- "
+              f"re-run fpl_ml_model.py (or the refresh) for current advice.")
     picks = [dict(p) for p in picks_data["picks"]]
     for t in pending:
         for p in picks:
