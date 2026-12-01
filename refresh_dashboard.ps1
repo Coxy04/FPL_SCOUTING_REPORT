@@ -35,6 +35,12 @@ if ($tuneDue) {
 
 Write-Host "`nRunning model (fetch + train + predict)..." -ForegroundColor Cyan
 & ".\fpl_env\Scripts\python.exe" fpl_ml_model.py
+if ($LASTEXITCODE -eq 2) {
+    # A gameweek is in progress: the model refused to run on half-played data. Everything after
+    # this step would only re-publish last week's predictions, so stop here and push nothing.
+    Write-Host "`nGameweek in progress -- nothing refreshed or pushed. Run again once its matches finish." -ForegroundColor Yellow
+    exit 0
+}
 if ($LASTEXITCODE -ne 0) { throw "fpl_ml_model.py failed" }
 
 Write-Host "`nPredicting match results (win/draw/loss, scorelines, clean sheets)..." -ForegroundColor Cyan

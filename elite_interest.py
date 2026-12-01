@@ -129,7 +129,7 @@ def build_panel(boot, histories, fixtures, elite_net, snaps, gws, total_players,
 
 
 def attach(gw, frame):
-    cols = frame[["id", "elite_interest"]]
+    cols = frame[["id", "elite_interest"]].drop_duplicates("id")
     for path, compression in ((Path("fpl_ml_predictions.csv"), None), (PREDICTION_HISTORY_DIR / f"gw{gw:02d}.csv.gz", "gzip")):
         if not path.exists():
             continue

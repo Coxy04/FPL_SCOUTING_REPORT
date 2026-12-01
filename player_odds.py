@@ -46,6 +46,7 @@ from fpl_ml_model import PREDICTION_HISTORY_DIR, POSITION_MAP, ensure_utf8_stdou
 API = "https://api.the-odds-api.com/v4/sports/soccer_epl"
 MARKETS = "player_goal_scorer_anytime,player_assists,player_shots_on_target"
 RAW_DIR = Path("odds_cache/player_props")
+RAW_MAX_AGE_HOURS = 12
 MATCH_PREDICTIONS_FILE = "fpl_ml_match_predictions.json"
 LEAGUE_AVG_TEAM_GOALS = 1.45
 ASSISTS_PER_GOAL = 0.75
@@ -66,22 +67,27 @@ def normalise(name):
 
 
 def target_gameweek(session):
-    """The next gameweek and the deadline of the one after it (events before that belong to it)."""
+    """The next gameweek, its deadline, and the deadline of the one after it. A fixture belongs to
+    the gameweek if it kicks off between the two. Without the lower bound, a run made while the
+    previous gameweek was still being played also picked up its unplayed fixtures (1 Dec 2026:
+    GW13 games filed under GW14, giving players two sets of odds and duplicated prediction rows)."""
     events = get_json(session, "bootstrap-static/")["events"]
     nxt = next(e for e in events if e["is_next"])
     following = next((e for e in events if e["id"] == nxt["id"] + 1), None)
-    return nxt["id"], (following or nxt)["deadline_time"]
+    return nxt["id"], nxt["deadline_time"], (following or nxt)["deadline_time"]
 
 
-def fetch_raw(gw, cutoff, key):
+def fetch_raw(gw, start, cutoff, key):
     out = RAW_DIR / f"gw{gw:02d}"
     out.mkdir(parents=True, exist_ok=True)
     events = requests.get(f"{API}/events", params={"apiKey": key}, timeout=30).json()
-    events = [e for e in events if e["commence_time"] < cutoff]
+    events = [e for e in events if start <= e["commence_time"] < cutoff]
     fetched = 0
     for e in events:
         path = out / f"{e['id']}.json"
-        if path.exists():
+        # Prices move all week; a file older than RAW_MAX_AGE_HOURS is fetched again so the snapshot
+        # reflects the market close to the deadline (3 credits a fixture each time).
+        if path.exists() and (pd.Timestamp.now().timestamp() - path.stat().st_mtime) < 3600 * RAW_MAX_AGE_HOURS:
             continue
         r = requests.get(f"{API}/events/{e['id']}/odds", params={"apiKey": key, "regions": "us", "markets": MARKETS, "oddsFormat": "decimal"}, timeout=30)
         r.raise_for_status()
@@ -94,11 +100,13 @@ def fetch_raw(gw, cutoff, key):
     return out
 
 
-def aggregate(raw_dir):
+def aggregate(raw_dir, start=None, cutoff=None):
     """Median price per (fixture, team, player, market, line) across bookmakers -> rows."""
     rows = []
     for path in sorted(raw_dir.glob("*.json")):
         d = json.loads(path.read_text(encoding="utf-8"))
+        if start and cutoff and not (start <= d.get("commence_time", start) < cutoff):
+            continue
         home, away = TEAM_MAP.get(d["home_team"], d["home_team"]), TEAM_MAP.get(d["away_team"], d["away_team"])
         prices = {}
         for b in d.get("bookmakers", []):
@@ -148,12 +156,12 @@ def match_players(frame, elements, teams):
     return frame, sorted(unmatched)
 
 
-def build_snapshot(gw, raw_dir, session):
+def build_snapshot(gw, raw_dir, session, start=None, cutoff=None):
     boot = get_json(session, "bootstrap-static/")
     teams = {t["id"]: t["name"] for t in boot["teams"]}
     elements = boot["elements"]
     by_id = {e["id"]: e for e in elements}
-    agg = aggregate(raw_dir)
+    agg = aggregate(raw_dir, start, cutoff)
     if agg.empty:
         raise SystemExit("no priced outcomes found")
     agg, unmatched = match_players(agg, elements, teams)
@@ -219,7 +227,8 @@ def build_snapshot(gw, raw_dir, session):
                 "books": int(goal["books"].get(pid, 0)) if pid in goal.index else 0,
                 "team_goals_target": round(goals_target, 2), "margin_scale_goal": round(k_goal, 3),
             })
-    snap = pd.DataFrame(out).sort_values(["event", "xpts_attack_market"], ascending=[True, False])
+    snap = pd.DataFrame(out).sort_values(["books", "xpts_attack_market"], ascending=False).drop_duplicates("id")
+    snap = snap.sort_values(["event", "xpts_attack_market"], ascending=[True, False])
     return snap
 
 
@@ -234,7 +243,7 @@ def attach(gw, snap):
     """Write the market columns onto this gameweek's rows in fpl_ml_predictions.csv and the archived
     prediction snapshot, so the dashboard, the team tool and the live scorecard all see them. Rows
     for other weeks (and unpriced players) get NaN; nothing downstream requires the columns."""
-    cols = snap[["id", "p_goal", "xg_market", "xa_market", "xpts_attack_market"]].rename(columns={"p_goal": "p_goal_market"})
+    cols = snap[["id", "p_goal", "xg_market", "xa_market", "xpts_attack_market"]].rename(columns={"p_goal": "p_goal_market"}).drop_duplicates("id")
     for path, compression in ((Path("fpl_ml_predictions.csv"), None), (PREDICTION_HISTORY_DIR / f"gw{gw:02d}.csv.gz", "gzip")):
         if not path.exists():
             continue
@@ -250,18 +259,18 @@ def attach(gw, snap):
 def main():
     session = requests.Session()
     session.headers.update({"User-Agent": "Mozilla/5.0"})
-    gw, cutoff = target_gameweek(session)
+    gw, start, cutoff = target_gameweek(session)
     raw_dir = RAW_DIR / f"gw{gw:02d}"
     key = os.environ.get("ODDS_API_KEY")
     if "--cached" not in sys.argv:
         if not key:
             print("ODDS_API_KEY not set -- skipping the fetch" + (", processing cached files" if raw_dir.exists() else "; nothing to do"))
         else:
-            fetch_raw(gw, cutoff, key)
+            fetch_raw(gw, start, cutoff, key)
     if not raw_dir.exists() or not any(raw_dir.glob("*.json")):
         print(f"No raw player odds for GW{gw}; nothing written.")
         return
-    snap = build_snapshot(gw, raw_dir, session)
+    snap = build_snapshot(gw, raw_dir, session, start, cutoff)
     PREDICTION_HISTORY_DIR.mkdir(exist_ok=True)
     snap.to_csv(snapshot_path(gw), index=False)
     print(f"GW{gw}: {len(snap)} players priced from {snap['books'].max()} bookmakers; saved {snapshot_path(gw)}")

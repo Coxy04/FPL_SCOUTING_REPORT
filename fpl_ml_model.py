@@ -1345,7 +1345,9 @@ def main():
             "now. Skipping this refresh entirely -- nothing is touched. Re-run once the "
             "gameweek's matches finish (or before the next deadline, whichever comes first)."
         )
-        return
+        # Exit code 2 = "skipped on purpose". refresh_dashboard.ps1 stops cleanly on it; a plain
+        # return (exit 0) used to let the rest of the chain run on last week's predictions and push.
+        sys.exit(2)
     target = next(e for e in bootstrap["events"] if e["id"] == target_event)
     deadline = datetime.fromisoformat(target["deadline_time"].replace("Z", "+00:00"))
     hours_left = (deadline - datetime.now(timezone.utc)).total_seconds() / 3600
