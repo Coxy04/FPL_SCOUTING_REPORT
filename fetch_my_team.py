@@ -25,6 +25,7 @@ from fpl_ml_model import ensure_utf8_stdout
 from pick_team import (
     BASE_URL,
     BENCH_WEIGHT,
+    bench_weight,
     DISPLAY_COLUMNS,
     MAX_PER_CLUB,
     SQUAD_QUOTAS,
@@ -413,7 +414,7 @@ def pick_with_transfers(current_ids, current_value, bank, all_players, max_trans
     # and will happily sell the one player the armband keeps landing on.
     prob += (
         pulp.lpSum(
-            (starter[i] + captain[i]) * by_id[i]["predicted_points"] + BENCH_WEIGHT * squad[i] * by_id[i]["predicted_points"]
+            (starter[i] + captain[i]) * by_id[i]["predicted_points"] + bench_weight(by_id[i]["position"]) * (squad[i] - starter[i]) * by_id[i]["predicted_points"]
             for i in squad
         )
         - TRANSFER_PENALTY * new_players_in

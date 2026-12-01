@@ -43,7 +43,18 @@ MAX_PER_CLUB = 3
 SQUAD_QUOTAS = {"GK": 2, "DEF": 5, "MID": 5, "FWD": 3}
 STARTER_MIN = {"GK": 1, "DEF": 3, "MID": 2, "FWD": 1}
 STARTER_MAX = {"GK": 1, "DEF": 5, "MID": 5, "FWD": 3}
-BENCH_WEIGHT = 0.001  # tie-break only; must never compete with starter value
+# Value of an OUTFIELD bench player's predicted points, as a share of a starter's. Was 0.001 (a
+# tie-break), which built every squad with floor-price dead wood on the bench. bench_weight_replay.py
+# (2024-25 + 2025-26, 16 five-week windows, squads played for real with auto-subs): 0.1 scored +149
+# points over 0.001 (~1.9/GW), ahead in 9 windows, behind in 3; 0.05-0.2 all similar, 0.3+ worse.
+# bench_strategy.py had shown the elite carry cheap but playing benches. The bench keeper stays at a
+# tie-break: he only plays if the first-choice keeper does not.
+BENCH_WEIGHT = 0.1
+BENCH_GK_WEIGHT = 0.001
+
+
+def bench_weight(position):
+    return BENCH_GK_WEIGHT if position == "GK" else BENCH_WEIGHT
 
 
 def load_history():
@@ -79,7 +90,7 @@ def pick_squad(players, budget=BUDGET, value_key="predicted_points"):
     # starter + captain: the captain's value counts twice, which is literally what the armband
     # does. Linear, so the MILP stays a MILP; one captain, and only a starter can wear it.
     prob += pulp.lpSum(
-        (starter[i] + captain[i]) * value(i) + BENCH_WEIGHT * squad[i] * value(i)
+        (starter[i] + captain[i]) * value(i) + bench_weight(by_id[i]["position"]) * (squad[i] - starter[i]) * value(i)
         for i in squad
     )
 
