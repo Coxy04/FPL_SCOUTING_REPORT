@@ -386,6 +386,7 @@ document.getElementById("gwtag").textContent = `GW${gw}`;
     ${weak.length ? `<div class="note"><span class="pill warn">weak</span> ${esc(weak.join(", "))} expected under 3.</div>` : ""}
     ${falling.length ? `<div class="note"><span class="pill bad">price</span> likely to fall: ${esc(falling.join(", "))}.</div>` : ""}
     ${rising.length ? `<div class="note"><span class="pill good">price</span> likely to rise: ${esc(rising.join(", "))}.</div>` : ""}
+    ${(MY_TEAM.sell_signals || []).map(sg => `<div class="note"><span class="pill ${sg.level === "sell" ? "bad" : sg.level === "watch" ? "warn" : "good"}">${sg.level}</span> ${esc(sg.note)}</div>`).join("")}
     ${(MY_TEAM.protected_recent_buys || []).length ? `<div class="note muted">Recent buys not offered for sale this week: ${esc(MY_TEAM.protected_recent_buys.join(", "))}.</div>` : ""}`;
 })();
 

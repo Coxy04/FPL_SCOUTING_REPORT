@@ -936,6 +936,54 @@ def apply_elite_blend(players, predictions):
     return changed
 
 
+# Sell signals, from sell_rules_history.py (2024-25 + 2025-26, owned 5%+, next-5 pts/week vs other
+# owned players of the same position):
+#   net outflow + minutes down to <75% of the 3 before   -0.59 / -0.62 per week, below 22-23 of 27 weeks
+#   minutes drop alone                                    -0.46 / -0.48
+#   price falling                                         -0.41 / -0.21
+#   blank run (<6 pts in 3, still playing)                -0.11 / +0.04  -> NOT a reason to sell
+#   running hot (goals+assists 1+ ahead of xGI)           +0.69 / +0.47  -> NOT a reason to sell
+# This season's elite sells (5+ of 150 managers) then scored 0.40/week under other owned players.
+def sell_signals(session, squad_ids, fpl_elements, total_players, last_finished):
+    # Finished gameweeks only: mid-gameweek the API already returns 0-minute rows for unplayed
+    # fixtures, which read as a minutes collapse for the whole squad.
+    out = []
+    for pid in squad_ids:
+        history = [m for m in session.get(f"{BASE_URL}/element-summary/{pid}/", timeout=30).json().get("history", [])
+                   if m.get("minutes") is not None and m.get("round", 0) <= last_finished]
+        rounds = {}
+        for m in history:
+            r = rounds.setdefault(m["round"], {"mins": 0, "pts": 0, "xgi": 0.0, "ret": 0, "flow": 0})
+            r["mins"] += m.get("minutes", 0); r["pts"] += m.get("total_points", 0)
+            r["xgi"] += float(m.get("expected_goal_involvements") or 0); r["ret"] += m.get("goals_scored", 0) + m.get("assists", 0)
+            r["flow"] += m.get("transfers_balance", 0)
+        keys = sorted(rounds)
+        if len(keys) < 6:
+            continue
+        last3, prev3 = [rounds[k] for k in keys[-3:]], [rounds[k] for k in keys[-6:-3]]
+        mins3, mins_prev3 = sum(r["mins"] for r in last3), sum(r["mins"] for r in prev3)
+        pts3 = sum(r["pts"] for r in last3)
+        hot = sum(r["ret"] for r in last3) - sum(r["xgi"] for r in last3)
+        flow_pct = 100 * rounds[keys[-1]]["flow"] / total_players if total_players else 0.0
+        el = fpl_elements[pid]
+        minutes_drop = mins_prev3 >= 180 and mins3 < 0.75 * mins_prev3
+        flagged = el["status"] != "a"
+        name = el["web_name"]
+        if minutes_drop and flow_pct < 0:
+            level, note = "sell", f"{name}: minutes down to {mins3} from {mins_prev3} over three games and managers are selling ({flow_pct:+.2f}%). Historically -0.6 pts/week against other owned players over the next five."
+        elif minutes_drop or flagged:
+            level, note = "watch", (f"{name}: minutes down to {mins3} from {mins_prev3} over three games." if minutes_drop else f"{name}: flagged ({el['status']}, {el.get('chance_of_playing_next_round')}% to play). {el.get('news') or ''}")
+        elif mins3 >= 180 and pts3 < 6:
+            level, note = "hold", f"{name}: {pts3} pts in three but still playing {mins3} minutes. A blank run on its own has not predicted a drop (two seasons tested) -- not a reason to sell."
+        elif mins3 >= 180 and hot >= 1.0:
+            level, note = "hold", f"{name}: scoring ahead of his chances (+{hot:.1f}). Players running hot have kept outscoring other owned players over the next five -- not a reason to sell."
+        else:
+            continue
+        out.append({"id": pid, "web_name": name, "level": level, "note": note, "mins3": mins3, "mins_prev3": mins_prev3, "pts3": pts3, "flow_pct": round(flow_pct, 3)})
+    order = {"sell": 0, "watch": 1, "hold": 2}
+    return sorted(out, key=lambda x: order[x["level"]])
+
+
 def load_all_players(horizon=HORIZON_GAMEWEEKS, start_week=1, blend=False):
     predictions = pd.read_csv(PREDICTIONS_FILE)
     nearest = load_nearest_players(predictions, horizon=horizon, start_week=start_week)
@@ -976,6 +1024,7 @@ def main():
     bootstrap = session.get(f"{BASE_URL}/bootstrap-static/", timeout=30).json()
     fpl_elements = {e["id"]: e for e in bootstrap["elements"]}
     price_pressure = compute_price_pressure(bootstrap)
+    total_players = bootstrap.get("total_players") or 0
 
     # The picks endpoint only shows the last LOCKED squad. Transfers already confirmed for the
     # upcoming gameweek are in /transfers/ straight away, so apply them: otherwise a run made after
@@ -1266,6 +1315,8 @@ def main():
     # into a public GitHub Pages dashboard, and a real name in a public git history is effectively
     # permanent. Fine to print to the console for a local sanity check, not fine to publish.
     manager_name = f"{entry.get('player_first_name', '')} {entry.get('player_last_name', '')}".strip()
+    last_finished = max((e["id"] for e in bootstrap["events"] if e.get("finished")), default=0)
+    sell_signals_list = sell_signals(session, current_ids, fpl_elements, total_players, last_finished)
     output = {
         "event": event,
         "upcoming_event": upcoming_event,
@@ -1304,6 +1355,7 @@ def main():
         "held_for_stability": held_for_stability,
         "protected_recent_buys": protected_names,
         "discount_notes": discount_notes,
+        "sell_signals": sell_signals_list,
         # current_squad drives the pitch view and is deliberately the NEXT-GAMEWEEK lineup, since
         # that's the decision it informs. horizon_lineup records which it is so the dashboard can
         # label it without hardcoding an assumption.
@@ -1486,6 +1538,11 @@ def main():
             values = ", ".join(f"GW{w['event']} {w['value']:.1f}" for w in a["weeks"])
             who = f" ({a['extra']})" if a.get("extra") else ""
             print(f"  {a['label']:<14} {a['action']:<18} best visible GW{a['best_event']} = {a['best_value']:.1f} pts{who} -- {a['reason']}. By week: {values}")
+
+    if sell_signals_list:
+        print("\nSELL SIGNALS (minutes and money, tested on two seasons; blanks and hot streaks are not sell signals):")
+        for s in sell_signals_list:
+            print(f"  [{s['level'].upper():<5}] {s['note']}")
 
     rising = sorted((p for p in all_players
                      if (price_pressure.get(p["id"]) or {}).get("direction") == "rising"),
