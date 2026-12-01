@@ -311,6 +311,53 @@ fixture, and the bloc is right more often than any individual.
 43 out, the same week. GW12 Calvert-Lewin 19 / Wirtz 16 in, Palmer and Raya 10 out. Nathan bought
 João Pedro in GW6, three weeks before 43 of 50 top-100k managers sold him.
 
+
+### 6g. What the elite see before the crowd
+
+`elite_leading_indicators.py`: a player x gameweek panel (5,896 rows, GW3-12) with every feature
+computed from earlier gameweeks, the 150 elite managers' net buys as one label, and the overall
+ownership change over the following three gameweeks as the other.
+
+**Lead time.** 32 players had their ownership rise 5+ points inside four weeks this season; 22 of
+them had an elite net buy of 5+ (of 150). The elite moved in the same week as the crowd's biggest
+inflow 64% of the time, before it 18%, after it 18%. The ownership peak then came two to three
+weeks later. So "before the crowd" means first wave of the same week, not weeks ahead: Rogers,
+Palmer and Konsa in GW4, Jackson and Evanilson in GW9, all same-week as the inflow, with
+ownership still climbing for a fortnight after. Nathan buys on the later waves (28% owned at the
+time of a buy, against 13-16%).
+
+**The week-before profile, among players owned by under 15% (medians).**
+
+| | Pts last 1 | Pts last 3 | xGI last 3 | BPS last 3 | ICT last 3 | Owned | Owned change | Flow prev wk | Fixture swing | Scored next 5 | n |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Elite bought, crowd followed | 7 | 17 | 1.39 | 67 | 20.3 | 7.1% | +0.9 | +0.9% | +0.3 | 27 | 19 |
+| Elite bought, crowd did not | 2 | 11 | 1.04 | 51 | 18.7 | 4.5% | +0.2 | +0.2% | +0.7 | 17 | 14 |
+| Crowd followed without the elite | 7 | 17 | 0.81 | 63 | 15.6 | 3.5% | +0.7 | +0.3% | 0.0 | 26 | 50 |
+| Everyone else, low-owned | 0 | 1 | 0.01 | 4 | 0.8 | 0.2% | 0 | 0 | 0 | 3 | 3,881 |
+
+- The elite's successful picks had the strongest underlying numbers: xGI 1.39 over three games
+  (the crowd's own picks 0.81), BPS 67, ICT 20. They were already moving: 7% owned, up 0.9 points
+  the week before, with the inflow visible in the transfer flow.
+- The elite buys the crowd did not follow had the better fixture swing (+0.7) but fewer points
+  (2 last week, 11 over three). The elite buy on fixtures before the returns land; the crowd only
+  comes once they have. Those picks still scored 17 over five weeks.
+- The crowd's own picks were over-performers (goals and assists ahead of xGI by 0.6) and new
+  starters. The elite's were not: their xGI was higher than their returns.
+- Share of the elite-and-crowd group above the baseline's 80th percentile: points last 3, ICT,
+  BPS and ownership 95%; prior-week flow and xGI 84%. Next-3 fixture difficulty 0%. Fixtures do
+  not identify these players; recent output and underlying involvement do.
+
+**A model of elite interest.** LightGBM on the same features, trained GW3-8, tested GW9-12:
+predicts an elite net buy of 5+ with AUC 0.97 (the class is rare, so read the next number
+instead) and 2.5 of its top ten each week are real elite buys. Top features: ICT last 3 (21%),
+ownership (16%), fixture swing (9%), ownership change (9%), BPS (8%), model rank (6%).
+
+The result that matters: among regulars, the predicted elite interest ranked the following five
+weeks' points at 0.35 against 0.24 for our own points forecast on the same rows, and a
+rank-average of the two at 0.34. Four test weeks, so it is a lead, not a proof; it is the first
+signal found this season that beats the five-week model on its own horizon. ICT and BPS, both
+free in the FPL API and absent from our features, carry most of it.
+
 ---
 
 ## 7. What the community and the commercial tools use that we do not
@@ -371,7 +418,7 @@ you nothing.
    next-week ranking and captain points against the current model; adopt if it beats the 1.5-point
    captain margin test, i.e. if the model's captain pick starts beating the most-owned player.
    Nothing else on this list can be validated faster than four weeks, so this starts first.
-2. **FPL-API fields as features**: BPS, ICT, starts, xGI, `ep_next`. Gate: the same deployment
+2. **FPL-API fields as features**: BPS, ICT, starts, xGI, `ep_next`. Section 6g found ICT and BPS carry most of the elite-interest signal that out-ranked the points model on the next five weeks. Gate: the same deployment
    replay used for the PPG features (`ablation_ppg_features.py` pattern), next-week and five-week.
    Cheap, one afternoon, and `ep_next` is also a free benchmark the live scorecard should report.
 3. **Minutes model**: start/sub/unused probabilities from starts, sub appearances, rest and the
