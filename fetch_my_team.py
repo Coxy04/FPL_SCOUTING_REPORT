@@ -102,6 +102,17 @@ HIT_DECISION_MARGIN = 3.0
 FREE_TRANSFER_CAP = 5
 FIRST_TRANSFER_EVENT = 2  # GW1 is the initial squad -- no transfers possible, nothing to bank yet
 ROLLOVER_CHIPS = {"wildcard", "freehit"}
+# FPL 2026/27 gives two sets of four chips; the first set (wildcard, freehit, bboost, 3xc) is lost
+# at the GW19 deadline. elite_study.py showed the top-100k tier had spent most of theirs by GW10.
+# Nathan still held Bench Boost and Free Hit on 2026-12-01 with no blank or double before GW19,
+# so the question is "which single ordinary week", decided week by week as the horizon rolls.
+FIRST_CHIP_SET_LAST_EVENT = 19
+FIRST_SET_CHIPS = {"wildcard": "Wildcard", "freehit": "Free Hit", "bboost": "Bench Boost", "3xc": "Triple Captain"}
+# "Play now" only when this week beats the next-best visible week by at least this much. Week-to-
+# week chip values move by a point or two from prediction noise alone (GW13: Free Hit 19.2 vs 17.9
+# the week after), and a shrinking window should not fire a chip on a coin-flip. Judgement, same
+# scale as CHURN_MARGIN; once GW19 is visible the comparison is complete and the margin is dropped.
+FIRST_SET_PLAY_NOW_MARGIN = 1.5
 
 # Flag the most- and least-backed decile of THIS week's players, rather than an absolute
 # net-transfer rate. See compute_price_pressure for why the absolute version had to be abandoned.
@@ -676,12 +687,21 @@ def evaluate_chip_timing(current_ids, selling_prices, bank_raw):
         ids = {pid for pid in current_ids if pid in by_id}
         if len(ids) < len(current_ids):
             continue
-        current = starting_total(pick_best_lineup([by_id[pid] for pid in ids]))
+        current_lineup = pick_best_lineup([by_id[pid] for pid in ids])
+        current = starting_total(current_lineup)
         optimal_squad = pick_squad(players, budget=budget)
         optimal = starting_total(pick_best_lineup(optimal_squad))
+        # Bench Boost is worth exactly the bench's points that week; Triple Captain adds one more
+        # multiple of the captain. Both are single-week chips like the Free Hit, so they are scored
+        # per week in isolation here and compared across the visible window by first_set_chip_advice.
+        bench_points = sum(p["predicted_points"] for p in current_lineup if not p["is_starter"])
+        captain = max((p for p in current_lineup if p["is_starter"]), key=lambda p: p["predicted_points"], default=None)
         free_hit.append({"weeks_ahead": week, "event": int(event_by_week.get(week, 0)),
                          "current": round(current, 2), "optimal": round(optimal, 2),
-                         "gap": round(optimal - current, 2)})
+                         "gap": round(optimal - current, 2),
+                         "bench_boost": round(bench_points, 2),
+                         "triple_captain": round(captain["predicted_points"], 2) if captain else 0.0,
+                         "triple_captain_name": captain["web_name"] if captain else None})
         # Kept for every week, not just the best one -- if that week's gap is too small to be
         # worth a Free Hit, seeing the alternative squad explains WHY (it barely differs from
         # your own), which a bare number can't.
@@ -749,6 +769,55 @@ def evaluate_chip_timing(current_ids, selling_prices, bank_raw):
         "horizon_weeks": len(free_hit),
         "budget": budget,
     }
+
+
+def first_set_chip_advice(chip_timing, chips_used, upcoming_event):
+    """When to play each UNUSED first-set chip before it expires at the GW19 deadline.
+
+    There is no blank or double before GW19 this season, so none of these chips gets a spike; each
+    is worth its single-week value in whichever ordinary week that value is highest. The model only
+    sees HORIZON_GAMEWEEKS ahead, so the rule is the honest one for a rolling window: play the chip
+    in the best visible week if that week is now, otherwise hold and re-check next week; once
+    GW19 is inside the window the comparison is complete and the pick is final; at GW19 itself an
+    unused chip is played regardless. Nathan asked on 2026-12-01 to be told when."""
+    if upcoming_event > FIRST_CHIP_SET_LAST_EVENT:
+        return []
+    weeks = [w for w in chip_timing.get("free_hit", []) if w["event"] and w["event"] <= FIRST_CHIP_SET_LAST_EVENT]
+    if not weeks:
+        return []
+    value_key = {"bboost": "bench_boost", "freehit": "gap", "3xc": "triple_captain"}
+    advice = []
+    for chip, label in FIRST_SET_CHIPS.items():
+        if chip in chips_used or chip == "wildcard" and "wildcard" in chips_used:
+            continue
+        if chip == "wildcard":
+            continue  # permanent chip, judged by the wildcard section, not a single-week value
+        key = value_key[chip]
+        best = max(weeks, key=lambda w: w[key])
+        full_window = any(w["event"] == FIRST_CHIP_SET_LAST_EVENT for w in weeks)
+        if upcoming_event >= FIRST_CHIP_SET_LAST_EVENT:
+            action, reason = "PLAY NOW", "last gameweek before the chip expires"
+        elif best["event"] == upcoming_event:
+            runner_up = max((w[key] for w in weeks if w["event"] != upcoming_event), default=0.0)
+            if full_window or best[key] - runner_up >= FIRST_SET_PLAY_NOW_MARGIN:
+                action = "PLAY NOW"
+                reason = ("best week of the whole remaining window" if full_window
+                          else f"best of the {len(weeks)} weeks visible by {best[key] - runner_up:.1f} pts")
+            else:
+                action = "HOLD (re-check next week)"
+                reason = (f"this week is the best visible but only by {best[key] - runner_up:.1f} pts, inside noise; "
+                          f"a week later is worth nearly as much and the window keeps rolling")
+        else:
+            action = f"HOLD until GW{best['event']}"
+            reason = ("the full window to GW19 is visible, so this is the final pick" if full_window
+                      else "re-checked every week as the window rolls; must be played by GW19")
+        advice.append({"chip": chip, "label": label, "action": action, "reason": reason,
+                       "best_event": best["event"], "best_value": best[key],
+                       "this_week_value": next((w[key] for w in weeks if w["event"] == upcoming_event), None),
+                       "extra": best.get("triple_captain_name") if chip == "3xc" else None,
+                       "weeks": [{"event": w["event"], "value": w[key]} for w in sorted(weeks, key=lambda w: w["event"])],
+                       "full_window_visible": full_window})
+    return advice
 
 
 def evaluate_bank_plans(current_ids, selling_prices, bank_raw, free_transfers):
@@ -904,8 +973,9 @@ def main():
     global LOCKED_IDS
     # A wildcard or free hit is a squad reset, not fifteen conviction buys -- without this
     # exclusion the GW4 wildcard locked ten players for three weeks.
-    chip_events = {c["event"] for c in session.get(f"{BASE_URL}/entry/{MY_TEAM_ID}/history/", timeout=30).json().get("chips", [])
-                   if c["name"] in ROLLOVER_CHIPS}
+    chips_log = session.get(f"{BASE_URL}/entry/{MY_TEAM_ID}/history/", timeout=30).json().get("chips", [])
+    chip_events = {c["event"] for c in chips_log if c["name"] in ROLLOVER_CHIPS}
+    first_set_used = {c["name"] for c in chips_log if c.get("event", 0) <= FIRST_CHIP_SET_LAST_EVENT}
     recent_in = {t["element_in"] for t in transfers_log
                  if t.get("event", 0) >= upcoming_event - RECENT_BUY_WEEKS and t.get("event") not in chip_events}
     LOCKED_IDS = {pid for pid in recent_in if pid in current_ids
@@ -1089,6 +1159,7 @@ def main():
     # to be worth zero. See evaluate_bank_plans.
     bank_plans = evaluate_bank_plans(current_ids, selling_prices, bank_raw, free_transfers)
     chip_timing = evaluate_chip_timing(current_ids, selling_prices, bank_raw)
+    first_set_chips = first_set_chip_advice(chip_timing, first_set_used, upcoming_event)
 
     # How contested each candidate transfer target is among the managers Nathan is actually
     # competing with -- attached to every transfers_in entry across both scenarios and bank plans,
@@ -1172,6 +1243,7 @@ def main():
         },
         "bank_plans": bank_plans,
         "chip_timing": chip_timing,
+        "first_set_chips": first_set_chips,
         "league": league,
         "recommended_plan": recommended_plan,
         "hold_shrinkage": HOLD_GAIN_SHRINKAGE,
@@ -1354,6 +1426,14 @@ def main():
             print(f"  Wildcard option {idx} ({option['true_total']:.2f} pts, weekly-optimal captaincy): "
                   + ", ".join(f"{p['web_name']} ({p['position']})" for p in starters)
                   + f"  |  bench: " + ", ".join(p["web_name"] for p in bench))
+
+    if first_set_chips:
+        print(f"\nFIRST-SET CHIPS -- unused chips are lost at the GW{FIRST_CHIP_SET_LAST_EVENT} deadline. No blank or double "
+              f"before then, so each is worth its single-week value in the best ordinary week:")
+        for a in first_set_chips:
+            values = ", ".join(f"GW{w['event']} {w['value']:.1f}" for w in a["weeks"])
+            who = f" ({a['extra']})" if a.get("extra") else ""
+            print(f"  {a['label']:<14} {a['action']:<18} best visible GW{a['best_event']} = {a['best_value']:.1f} pts{who} -- {a['reason']}. By week: {values}")
 
     rising = sorted((p for p in all_players
                      if (price_pressure.get(p["id"]) or {}).get("direction") == "rising"),

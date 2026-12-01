@@ -1374,9 +1374,16 @@ function renderMyTeam() {
         <span class="chip-bar-value">${w.gap_per_week > 0 ? "+" : ""}${fmt(w.gap_per_week, 1)}/wk</span>
       </div>`).join("");
 
+    const firstSet = (MY_TEAM.first_set_chips || []);
+    const firstSetHtml = firstSet.length ? `
+      <div class="exp-empty" style="margin:8px 0 12px;">
+        <b>First-set chips expire at the GW19 deadline.</b> No blank or double before then, so each unused chip is worth its single-week value in the best ordinary week; the pick is re-checked every week as the horizon rolls.
+        ${firstSet.map(a => `<div style="margin-top:4px;"><b>${esc(a.label)}</b>: <b>${esc(a.action)}</b> — best visible GW${a.best_event} = ${fmt(a.best_value, 1)} pts${a.extra ? ` (${esc(a.extra)})` : ""}. ${esc(a.reason)}. By week: ${a.weeks.map(w => `GW${w.event} ${fmt(w.value, 1)}`).join(", ")}</div>`).join("")}
+      </div>` : "";
     return `
       <div class="team-row-label" style="margin-top:24px;">Chip timing
         <span style="color:var(--ink-muted);font-weight:400;text-transform:none;">-- only within the model's ${ct.horizon_weeks}-week horizon; a later blank or double will not appear here until it enters that window</span></div>
+      ${firstSetHtml}
       <div class="chip-grid">
         <div class="chip-card">
           <div class="chip-card-title">Free Hit <span class="chip-card-sub">reverts after one week -- needs a real single-week spike</span></div>
