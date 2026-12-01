@@ -351,6 +351,7 @@ def score_live_snapshots(session):
             web_name=("web_name", "first"), position=("position", "first"),
             pred=("predicted_points", "sum"), low=("predicted_points_low", "sum"),
             high=("predicted_points_high", "sum"), ownership_pct=("ownership_pct", "first"),
+            margin=("quantile_margin", "sum"),
         )
         live = get_json_with_retry(session, f"{BASE_URL}/event/{gw}/live/")["elements"]
         points = {e["id"]: e["stats"]["total_points"] for e in live}
@@ -402,10 +403,15 @@ def score_live_snapshots(session):
             "mean_actual": round(float(group["actual"].mean()), 2),
             "interval_coverage_pct": round(100 * coverage, 1),
         }
-        # The snapshot bounds already include whatever margin was live at the time, so the live
-        # nonconformity quantile is the EXTRA widening needed on top of the archive margin.
+        # Snapshots taken since 2026-12-01 record the margin that was in force, so the RAW interval
+        # can be recovered and the live margin measured on the same footing as the archive one.
+        # Older snapshots (no margin column, read as 0) had the margin baked in, which made the old
+        # "archive + extra" update feed on itself: the extra was measured against bounds that already
+        # carried the previous widening. The final margin is now max(archive, live) -- live evidence
+        # widens but never narrows -- with the raw interval recovered where it can be.
         if len(group) >= LIVE_MARGIN_MIN_ROWS:
-            nonconformity = np.maximum(group["low"] - group["actual"], group["actual"] - group["high"])
+            raw_low, raw_high = group["low"] + group["margin"], group["high"] - group["margin"]
+            nonconformity = np.maximum(raw_low - group["actual"], group["actual"] - raw_high)
             q_level = min(1.0, np.ceil((len(nonconformity) + 1) * target_coverage) / len(nonconformity))
             live_margin_extra[position] = round(max(0.0, float(np.quantile(nonconformity, q_level))), 3)
 
@@ -527,10 +533,10 @@ def main():
         # archive calibration did not transfer, so live evidence is allowed to widen but not narrow.
         margins = {}
         for r in results:
-            extra = (live or {}).get("live_margin_extra", {}).get(r["position"], 0.0)
-            margins[r["position"]] = round(r["quantile_margin"] + extra, 3)
-            if extra:
-                print(f"  {r['position']}: live coverage short, widening margin {r['quantile_margin']} -> {margins[r['position']]}")
+            live_margin = (live or {}).get("live_margin_extra", {}).get(r["position"], 0.0)
+            margins[r["position"]] = round(max(r["quantile_margin"], live_margin), 3)
+            if live_margin > r["quantile_margin"]:
+                print(f"  {r['position']}: live margin {live_margin} exceeds archive {r['quantile_margin']}, using it")
         apply_quantile_margin_to_source(margins)
 
 

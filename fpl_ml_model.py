@@ -29,7 +29,7 @@ PREDICTION_HISTORY_COLUMNS = [
     "id", "web_name", "team_name", "position", "now_cost", "event", "weeks_ahead", "fixture_index",
     "opponent_short_name", "was_home", "difficulty", "is_blank",
     "predicted_points", "predicted_points_low", "predicted_points_high", "predicted_points_5gw",
-    "haul_prob", "ownership_pct", "status", "chance_of_playing_next_round",
+    "haul_prob", "ownership_pct", "status", "chance_of_playing_next_round", "quantile_margin",
 ]
 GEM_OWNERSHIP_MAX = 10.0
 GEM_MIN_PREDICTED_POINTS = 3.0
@@ -1358,6 +1358,7 @@ def main():
     featured_upcoming = add_features(upcoming)
     upcoming["predicted_points"] = 0.0
     upcoming["predicted_points_low"] = 0.0
+    upcoming["quantile_margin"] = 0.0  # recorded per row so the live scorecard can recover the raw interval
     upcoming["predicted_points_high"] = 0.0
     upcoming["haul_prob"] = 0.0
     upcoming["explanation"] = "[]"
@@ -1380,6 +1381,7 @@ def main():
             # crossing") -- pointwise min/max keeps low <= high always, rather than trusting alpha
             # order to hold on every single row.
             margin = get_quantile_margin(position)
+            upcoming.loc[mask, "quantile_margin"] = margin
             upcoming.loc[mask, "predicted_points_low"] = np.minimum(low_raw, high_raw) - margin
             upcoming.loc[mask, "predicted_points_high"] = np.maximum(low_raw, high_raw) + margin
             upcoming.loc[mask, "haul_prob"] = haul_models[position].predict_proba(X)[:, 1]

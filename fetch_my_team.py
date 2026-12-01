@@ -151,6 +151,11 @@ HISTORY_FILE = Path("my_fpl_team_history.jsonl")
 # a parameter through each call. Only ever applied to ids in the CURRENT squad, so from-scratch
 # wildcard/free-hit searches (current_ids empty) are unaffected.
 LOCKED_IDS = set()
+# Selling price per owned player id (FPL's sell-at-half-the-rise rule), set in main. The transfer
+# MILP must charge a KEPT player what he would refund if sold, not his listed price: the budget's
+# right-hand side is bank + selling value, so charging listed prices on the left understated the
+# budget by the whole selling shortfall (£1.3m in GW12) and rejected affordable moves.
+SELLING_PRICES = {}
 # --target NAME [NAME ...]: players the transfer search must bring in (or keep, if owned). Pairs with
 # --keep: "what is the best way to get Isak in, keeping my three defenders" is one run, not a guess.
 TARGET_IDS = set()
@@ -404,7 +409,9 @@ def pick_with_transfers(current_ids, current_value, bank, all_players, max_trans
     )
 
     prob += pulp.lpSum(squad.values()) == 15
-    prob += pulp.lpSum(by_id[i]["now_cost"] * squad[i] for i in squad) <= bank + current_value
+    def price(i):
+        return SELLING_PRICES.get(i, by_id[i]["now_cost"]) if i in current_ids else by_id[i]["now_cost"]
+    prob += pulp.lpSum(price(i) * squad[i] for i in squad) <= bank + current_value
     prob += pulp.lpSum(starter.values()) == 11
     prob += pulp.lpSum(captain.values()) == 1
     for i in squad:
@@ -924,6 +931,8 @@ def main():
     # optimiser propose transfers that don't fit in the app.
     selling_prices = compute_selling_prices(session, MY_TEAM_ID, picks, fpl_elements)
     current_value = sum(selling_prices.get(pid, by_id[pid]["now_cost"]) for pid in current_ids)
+    global SELLING_PRICES
+    SELLING_PRICES = dict(selling_prices)
     listed_value = sum(p["now_cost"] for p in current_players)
     selling_shortfall = listed_value - current_value
 
