@@ -264,7 +264,7 @@ def make_quantile_model(position, alpha):
 # (widen both bounds by the (1 - miscoverage) quantile of held-out |actual - bound| residuals) that
 # backtest_model.py recomputes and rewrites here every run, so the interval's claimed 80% keeps
 # being backed by a real, current measurement rather than trusting the model's raw quantile output.
-QUANTILE_MARGIN = {"GK": 0.301, "DEF": 0.879, "MID": 0.972, "FWD": 0.853}
+QUANTILE_MARGIN = {"GK": 0.104, "DEF": 0.878, "MID": 0.981, "FWD": 0.853}
 
 
 def get_quantile_margin(position):
