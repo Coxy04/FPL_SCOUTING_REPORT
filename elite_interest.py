@@ -231,8 +231,14 @@ def main():
                               & (upcoming["bps_last3"] >= FIRST_WAVE["bps_last3_min"]) & (upcoming["mins_last3"] >= FIRST_WAVE["mins_last3_min"])
                               & (upcoming["flow_prev_pct"] > 0))
     upcoming["team_name"] = upcoming["id"].map(lambda i: elements[i]["team_name"])
+    # League position, shown next to each candidate (not used in the score): hot streaks at
+    # bottom-third clubs faded in 2024-25 (first-wave lift +0.05 vs +0.91 elsewhere) but not in 2025-26
+    # (+0.34 both), and as a points-model feature club strength added nothing (ablation_club_features.py).
+    from elite_model_upgrade import club_table
+    ct = club_table(fixtures, list({e["team"] for e in boot["elements"]}))
+    upcoming["club_rank"] = upcoming["id"].map(lambda i: ct.get((elements[i]["team"], next_gw), {}).get("team_ppg_rank"))
     out_cols = ["id", "web_name", "team_name", "position", "price", "own_pct_prev", "own_change_prev", "flow_prev_pct", "pts_last3", "xgi_last3", "bps_last3",
-                "ict_last3", "mins_last3", "fdr_next3", "model_5gw", "model_rank_in_pos", "elite_interest", "first_wave"]
+                "ict_last3", "mins_last3", "fdr_next3", "model_5gw", "model_rank_in_pos", "elite_interest", "club_rank", "first_wave"]
     result = upcoming.sort_values("elite_interest", ascending=False)[out_cols].round(3)
     result.to_csv(OUTPUT_CSV, index=False)
     attach(next_gw, result)
