@@ -21,7 +21,7 @@ import pandas as pd
 import pulp
 import requests
 
-from fpl_ml_model import ensure_utf8_stdout
+from fpl_ml_model import POSITION_MAP, ensure_utf8_stdout
 from pick_team import (
     BASE_URL,
     BENCH_WEIGHT,
@@ -945,6 +945,43 @@ def apply_elite_blend(players, predictions):
 #   blank run (<6 pts in 3, still playing)                -0.11 / +0.04  -> NOT a reason to sell
 #   running hot (goals+assists 1+ ahead of xGI)           +0.69 / +0.47  -> NOT a reason to sell
 # This season's elite sells (5+ of 150 managers) then scored 0.40/week under other owned players.
+def returning_rival(session, pid, fpl_elements, last_finished, mins3):
+    """A dearer, fit teammate in the same position who has not been playing is back in contention.
+    displacement_study.py (450 cases, 2023-24 to 2025-26): when an established starter returns, the
+    stand-in lost his place within four gameweeks 47% of the time (56% if the returner is GBP 1m+
+    dearer, 38% if the stand-in averaged 3-5 pts a game meanwhile); the returner started in the week of
+    his first minutes back 49% of the time and within a week 75%. A warning, not a score change."""
+    me = fpl_elements[pid]
+    if POSITION_MAP.get(me["element_type"]) not in ("DEF", "MID", "FWD") or mins3 < 180:
+        return None
+    for t in fpl_elements.values():
+        if (t["team"] != me["team"] or t["element_type"] != me["element_type"] or t["id"] == pid
+                or t["now_cost"] < me["now_cost"] + 5 or t["status"] != "a"):
+            continue
+        summary = session.get(f"{BASE_URL}/element-summary/{t['id']}/", timeout=30).json()
+        hist = [m for m in summary.get("history", []) if m.get("round", 0) <= last_finished]
+        # Only an ESTABLISHED starter counts (the case the 450-case rate measures): a regular earlier
+        # this season (60+ in 4 of 5 played gameweeks at some point) or 2,000+ minutes last season.
+        played = [m.get("minutes", 0) for m in sorted(hist, key=lambda m: m["round"])]
+        regular_this_season = any(sum(1 for x in played[k:k + 5] if x >= 60) >= 4 for k in range(max(0, len(played) - 4)))
+        past = summary.get("history_past") or []
+        regular_last_season = bool(past) and (past[-1].get("minutes") or 0) >= 2000
+        if not (regular_this_season or regular_last_season):
+            continue
+        recent = [m for m in hist if m["round"] > last_finished - 3]
+        t_mins3 = sum(m.get("minutes", 0) for m in recent)
+        if t_mins3 >= 120:
+            continue
+        last_mins = sum(m.get("minutes", 0) for m in hist if m["round"] == last_finished)
+        gap = (t["now_cost"] - me["now_cost"]) / 10
+        when = (f"{t['web_name']} got his first minutes back last gameweek ({last_mins}); returning starters start that week or the next 75% of the time."
+                if 0 < last_mins < 60 else f"{t['web_name']} is fit but has played {t_mins3} minutes in three; the risk starts when he gets his first minutes.")
+        rate = "56%" if gap >= 1.0 else "47%"
+        return (f"{me['web_name']}: {t['web_name']} (GBP {t['now_cost'] / 10:.1f}m, GBP {gap:.1f}m dearer) is back in contention. {when} "
+                f"In 450 comparable cases the stand-in lost his place within four gameweeks {rate} of the time.")
+    return None
+
+
 def sell_signals(session, squad_ids, fpl_elements, total_players, last_finished):
     # Finished gameweeks only: mid-gameweek the API already returns 0-minute rows for unplayed
     # fixtures, which read as a minutes collapse for the whole squad.
@@ -970,6 +1007,10 @@ def sell_signals(session, squad_ids, fpl_elements, total_players, last_finished)
         minutes_drop = mins_prev3 >= 180 and mins3 < 0.75 * mins_prev3
         flagged = el["status"] != "a"
         name = el["web_name"]
+        rival = returning_rival(session, pid, fpl_elements, last_finished, mins3)
+        if rival and not minutes_drop:
+            out.append({"id": pid, "web_name": name, "level": "watch", "note": rival, "mins3": mins3, "mins_prev3": mins_prev3, "pts3": pts3, "flow_pct": round(flow_pct, 3)})
+            continue
         if minutes_drop and flow_pct < 0:
             level, note = "sell", f"{name}: minutes down to {mins3} from {mins_prev3} over three games and managers are selling ({flow_pct:+.2f}%). Historically -0.6 pts/week against other owned players over the next five."
         elif minutes_drop or flagged:
