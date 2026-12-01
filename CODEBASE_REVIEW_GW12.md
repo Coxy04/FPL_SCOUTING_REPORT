@@ -412,6 +412,15 @@ you nothing.
 
 ## 9. Plan, in order, with the gate each step must pass
 
+Status, end of 2026-12-01: items 1 and 2 are built and collecting live evidence (player odds
+feed from GW13; BPS/ICT/threat/creativity/starts in the model, replay neutral: 5-week 0.363 to
+0.360, next-week unchanged, so kept on the same standard as the PPG features). The elite-interest
+model and first-wave screen (`elite_interest.py`, section 6g) run in every refresh and show on the
+dashboard's Elite Radar; on their GW10-12 holdout the interest score ranked the next five weeks at
+0.33 against 0.15 for the points model on the same rows. First-set chip advice is built. None of
+the new signals changes a recommendation until the live scorecard has four scored weeks.
+
+
 1. **Player-odds features** (needs Nathan's Odds API key). Fetch anytime-scorer, assist and
    shots-on-target prices for every PL fixture before each deadline, de-vig, convert to per-player
    expected goals/assists, store with the snapshot. Gate: four weeks of live snapshots scored on
