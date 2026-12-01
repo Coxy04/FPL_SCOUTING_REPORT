@@ -838,7 +838,7 @@ def evaluate_bank_plans(current_ids, selling_prices, bank_raw, free_transfers):
     over: waiting is now charged for the week of gain it actually costs."""
     plans = []
     for wait in range(MAX_BANK_WEEKS + 1):
-        players = load_all_players(start_week=wait + 1)
+        players = load_all_players(start_week=wait + 1, blend=True)
         by_id = {p["id"]: p for p in players}
         ids = {pid for pid in current_ids if pid in by_id}
         if len(ids) < len(current_ids):
@@ -898,7 +898,45 @@ def evaluate_bank_plans(current_ids, selling_prices, bank_raw, free_transfers):
     return plans
 
 
-def load_all_players(horizon=HORIZON_GAMEWEEKS, start_week=1):
+# Transfer ranking = model 5-week forecast blended 50/50 (by rank, within position) with elite
+# interest. Nathan's decision on 2026-12-01 after elite_blend_backtest.py (walk-forward GW7-12):
+# ranking skill 0.30 vs 0.26 for the model alone, top-5-per-position actual 13.7 vs 13.3, a greedy
+# XI 135 vs 129 pts, blend ahead 4 weeks of 6. Six weeks is thin evidence; set this False to revert,
+# and rerun elite_blend_backtest.py as weeks accrue to check it is still ahead.
+#
+# The blend reorders players but keeps the points scale: within each position, the regulars' own
+# model values are handed out again in blended order (rank-preserving quantile mapping). So the
+# MILP, the position discounts and the -4 hit still work in points, and a player the elite are
+# buying takes the slot of a model-equal player they are not. Only the transfer-search sum is
+# blended; lineup, captain and chip values for a single week stay on the model.
+ELITE_BLEND_TRANSFERS = True
+ELITE_BLEND_MIN_MINUTES = 60
+
+
+def apply_elite_blend(players, predictions):
+    if "elite_interest" not in predictions.columns:
+        return 0
+    week1 = predictions[predictions["weeks_ahead"] == 1].drop_duplicates("id").set_index("id")
+    minutes = week1["minutes"].to_dict() if "minutes" in week1.columns else {}
+    changed = 0
+    for position in ("DEF", "MID", "FWD"):
+        pool = [p for p in players if p["position"] == position and p.get("elite_interest") == p.get("elite_interest")
+                and p.get("elite_interest") is not None and (minutes.get(p["id"]) or 0) >= ELITE_BLEND_MIN_MINUTES]
+        if len(pool) < 10:
+            continue
+        frame = pd.DataFrame({"i": range(len(pool)), "model": [p["predicted_points"] for p in pool], "elite": [p["elite_interest"] for p in pool]})
+        frame["blend"] = frame["model"].rank(pct=True) + frame["elite"].rank(pct=True)
+        values = sorted(frame["model"], reverse=True)
+        for value, i in zip(values, frame.sort_values(["blend", "model"], ascending=False)["i"]):
+            p = pool[i]
+            p["model_points"] = p["predicted_points"]
+            if abs(p["predicted_points"] - value) > 1e-9:
+                changed += 1
+            p["predicted_points"] = value
+    return changed
+
+
+def load_all_players(horizon=HORIZON_GAMEWEEKS, start_week=1, blend=False):
     predictions = pd.read_csv(PREDICTIONS_FILE)
     nearest = load_nearest_players(predictions, horizon=horizon, start_week=start_week)
     columns = ["id", "web_name", "team_name", "position", "now_cost", "predicted_points"] + DISPLAY_COLUMNS
@@ -910,6 +948,9 @@ def load_all_players(horizon=HORIZON_GAMEWEEKS, start_week=1):
             p[key] = p[key] if pd.notna(p[key]) else None
         p["was_home"] = bool(p["was_home"]) if pd.notna(p["was_home"]) else None
         p["difficulty"] = int(p["difficulty"]) if pd.notna(p["difficulty"]) else None
+    if blend and ELITE_BLEND_TRANSFERS:
+        changed = apply_elite_blend(players, predictions)
+        print(f"  Transfer ranking: model blended with elite interest ({changed} regulars re-ordered within position).")
     return players
 
 
@@ -919,7 +960,7 @@ def main():
     bank_raw = picks_data["entry_history"]["bank"]
     team_value_raw = picks_data["entry_history"]["value"]
 
-    all_players = load_all_players()
+    all_players = load_all_players(blend=True)
     by_id = {p["id"]: p for p in all_players}
 
     # entry["current_event"] (used for `event` above) is Nathan's last-LOCKED squad snapshot --
@@ -1229,6 +1270,7 @@ def main():
         "event": event,
         "upcoming_event": upcoming_event,
         "my_history": my_history,
+        "elite_blend_transfers": ELITE_BLEND_TRANSFERS,
         "chips_used": [{"name": c["name"], "event": c["event"]} for c in chips_log],
         "horizon_gameweeks": HORIZON_GAMEWEEKS,
         "bank": bank_raw / 10,
