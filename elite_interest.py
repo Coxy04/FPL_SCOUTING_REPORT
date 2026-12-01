@@ -47,7 +47,13 @@ HOLDOUT_WEEKS = 3
 FEATURES = ["pts_last1", "pts_last3", "xgi_last3", "xgi_minus_returns3", "bps_last3", "ict_last3", "threat_last3",
             "mins_last1", "mins_last3", "starts_last3", "new_starter", "price", "price_change_3gw",
             "own_pct_prev", "own_change_prev", "flow_prev_pct", "fdr_next3", "fdr_swing", "model_5gw", "model_rank_in_pos",
-            "pos_DEF", "pos_MID", "pos_FWD"]
+            "pos_DEF", "pos_MID", "pos_FWD", "flow_now_pct", "flow_now_rel_own"]
+FEATURES_NO_LIVE = [f for f in FEATURES if not f.startswith("flow_now")]
+# flow_now_*: net transfers in the window BEFORE this gameweek's deadline -- the window the elite move
+# in. FPL publishes the running count live (bootstrap transfers_in_event - transfers_out_event); only
+# who made them is hidden. elite_model_upgrade.py, train GW3-9 / test GW10-12: top-10 precision
+# 0.30 -> 0.53, average precision 0.40 -> 0.49+. Trained on full-week counts, so a refresh made late
+# in the window (Friday morning, not Wednesday) sees most of the signal.
 FIRST_WAVE = {"own_pct_max": 15.0, "xgi_last3_min": 1.0, "bps_last3_min": 60, "mins_last3_min": 180}
 
 
@@ -64,7 +70,7 @@ def refresh_sample(session, last_gw, resample):
     return managers
 
 
-def build_panel(boot, histories, fixtures, elite_net, snaps, gws, total_players, last_gw):
+def build_panel(boot, histories, fixtures, elite_net, snaps, gws, total_players, last_gw, live_flow=None):
     elements = {e["id"]: e for e in boot["elements"]}
     fdr = defaultdict(list)
     for f in fixtures:
@@ -88,6 +94,11 @@ def build_panel(boot, histories, fixtures, elite_net, snaps, gws, total_players,
                                         returns=("goals_scored", "sum"), assists=("assists", "sum"), bps=("bps", "sum"), ict=("ict_index", "sum"), threat=("threat", "sum"),
                                         selected=("selected", "max"), flow=("transfers_balance", "sum"), value=("value", "max"))
     rows = []
+    managers = defaultdict(float)
+    for f in H.values():
+        for rnd, sel in f["selected"].items():
+            managers[rnd] += sel / 15.0
+    live_flow = live_flow or {}
     for pid, f in H.items():
         e = elements.get(pid)
         if e is None or e["element_type"] == 1:
@@ -118,6 +129,8 @@ def build_panel(boot, histories, fixtures, elite_net, snaps, gws, total_players,
                 "new_starter": int(starts_recent >= 2 and starts_earlier <= 1),
                 "price": float(prev.iloc[-1]["value"]) / 10, "price_change_3gw": float(prev.iloc[-1]["value"] - prev.iloc[max(0, len(prev) - 4)]["value"]) / 10,
                 "own_pct_prev": own_prev, "own_change_prev": own_prev - own_prev2, "flow_prev_pct": 100 * float(prev.iloc[-1]["flow"]) / total_players,
+                "flow_now_pct": (100 * float(f.loc[gw, "flow"]) / (managers.get(gw) or total_players)) if (gw <= last_gw and gw in f.index)
+                                else (100 * float(live_flow.get(pid, 0)) / total_players),
                 "fdr_next3": float(np.mean(nxt)) if nxt else np.nan, "fdr_swing": (float(np.mean(prv)) - float(np.mean(nxt))) if (nxt and prv) else np.nan,
                 "model_5gw": float(snap.loc[pid, "predicted_points_5gw"]) if snap is not None and pid in snap.index else np.nan,
                 "model_rank_in_pos": float(snap.loc[pid, "rank_in_pos"]) if snap is not None and pid in snap.index else np.nan,
@@ -125,7 +138,10 @@ def build_panel(boot, histories, fixtures, elite_net, snaps, gws, total_players,
                 "elite_net": elite_net[pid].get(gw, 0) if gw <= last_gw else np.nan,
                 "next5_pts": float(fut["pts"].sum()) if gw <= last_gw else np.nan, "next5_weeks": int(len(fut)),
             })
-    return pd.DataFrame(rows)
+    panel = pd.DataFrame(rows)
+    if len(panel):
+        panel["flow_now_rel_own"] = panel["flow_now_pct"] / panel["own_pct_prev"].clip(lower=0.5)
+    return panel
 
 
 def attach(gw, frame):
@@ -180,30 +196,37 @@ def main():
     for gw, s in snaps.items():
         s["rank_in_pos"] = s.groupby("position")["predicted_points_5gw"].rank(ascending=False)
     gws = list(range(3, last_gw + 1)) + ([next_gw] if next_gw > last_gw else [])
-    panel = build_panel(boot, histories, fixtures, elite_net, snaps, gws, total_players, last_gw)
+    nxt_event = next((e for e in boot["events"] if e["is_next"]), None)
+    live_flow = {e["id"]: e["transfers_in_event"] - e["transfers_out_event"] for e in boot["elements"]} if nxt_event and nxt_event["id"] == next_gw else {}
+    print(f"  this week's transfers so far: {'live counts for GW' + str(next_gw) if live_flow else 'not available (window not open)'}")
+    panel = build_panel(boot, histories, fixtures, elite_net, snaps, gws, total_players, last_gw, live_flow)
     labelled = panel[panel["gw"] <= last_gw].dropna(subset=["own_pct_prev"]).copy()
     labelled["y"] = (labelled["elite_net"] >= ELITE_BUY_THRESHOLD).astype(int)
     upcoming = panel[panel["gw"] == next_gw].copy()
     print(f"  panel {len(panel)} rows; {len(labelled)} labelled (GW3-{last_gw}), {len(upcoming)} for GW{next_gw}")
 
+    # With the live window open, use this week's transfers; otherwise (predicting a gameweek whose
+    # window has closed) fall back to the model without them, or every player reads as zero inflow.
+    feats = FEATURES if live_flow else FEATURES_NO_LIVE
+    print(f"  model: {'with' if live_flow else 'without'} this week's transfers")
     params = dict(n_estimators=300, learning_rate=0.03, num_leaves=15, min_child_samples=30, subsample=0.8, colsample_bytree=0.8, random_state=42, verbosity=-1)
     # Honest holdout: last HOLDOUT_WEEKS labelled gameweeks.
     cut = last_gw - HOLDOUT_WEEKS
     tr, te = labelled[labelled["gw"] <= cut], labelled[labelled["gw"] > cut]
     holdout = {}
     if len(te) and te["y"].nunique() == 2:
-        clf = lgb.LGBMClassifier(**params).fit(tr[FEATURES], tr["y"])
-        te = te.assign(p=clf.predict_proba(te[FEATURES])[:, 1])
+        clf = lgb.LGBMClassifier(**params).fit(tr[feats], tr["y"])
+        te = te.assign(p=clf.predict_proba(te[feats])[:, 1])
         top10 = te.sort_values("p", ascending=False).groupby("gw").head(10)
         reg = te[(te["mins_last3"] >= 180) & (te["next5_weeks"] >= 3)]
         rho = lambda col: float(reg.groupby("gw").apply(lambda g: g[col].rank().corr(g["next5_pts"].rank()), include_groups=False).mean())
         holdout = {"weeks": f"GW{cut + 1}-{last_gw}", "auc": round(float(roc_auc_score(te["y"], te["p"])), 3), "top10_precision": round(float(top10["y"].mean()), 2),
                    "rho_next5_interest": round(rho("p"), 3), "rho_next5_points_model": round(rho("model_5gw"), 3)}
         print(f"  holdout {holdout}")
-    clf = lgb.LGBMClassifier(**params).fit(labelled[FEATURES], labelled["y"])
-    imp = pd.Series(clf.booster_.feature_importance(importance_type="gain"), index=FEATURES)
+    clf = lgb.LGBMClassifier(**params).fit(labelled[feats], labelled["y"])
+    imp = pd.Series(clf.booster_.feature_importance(importance_type="gain"), index=feats)
     imp = (100 * imp / imp.sum()).round(1).sort_values(ascending=False)
-    upcoming["elite_interest"] = clf.predict_proba(upcoming[FEATURES])[:, 1] if len(upcoming) else []
+    upcoming["elite_interest"] = clf.predict_proba(upcoming[feats])[:, 1] if len(upcoming) else []
     upcoming["first_wave"] = ((upcoming["own_pct_prev"] < FIRST_WAVE["own_pct_max"]) & (upcoming["xgi_last3"] >= FIRST_WAVE["xgi_last3_min"])
                               & (upcoming["bps_last3"] >= FIRST_WAVE["bps_last3_min"]) & (upcoming["mins_last3"] >= FIRST_WAVE["mins_last3_min"])
                               & (upcoming["flow_prev_pct"] > 0))
