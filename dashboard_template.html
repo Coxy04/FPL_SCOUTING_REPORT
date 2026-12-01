@@ -1183,13 +1183,13 @@ function renderMyTeam() {
           <div class="chip-bar-track" style="position:relative;">
             <div style="position:absolute; left:0; width:${Math.max(1, 100 * prob / maxProb)}%; height:100%; background:var(--accent); border-radius:4px; opacity:${isRec ? 1 : 0.55};"></div>
           </div>
-          <span class="chip-bar-value" style="width:auto; font-size:11px;">${fmt(p.predicted_points)} pts · ${Math.round(100 * prob)}% haul · ${fmt(p.ownership_pct || 0, 1)}% owned</span>
+          <span class="chip-bar-value" style="width:auto; font-size:11px;">${fmt(p.predicted_points)} pts · ${Math.round(100 * prob)}% haul · ${fmt(p.ownership_pct || 0, 1)}% owned${(p.p_goal_market != null && !Number.isNaN(p.p_goal_market)) ? ` · market ${Math.round(100 * p.p_goal_market)}% to score` : ""}</span>
         </div>`;
     }).join("");
     const discountNotes = (MY_TEAM.discount_notes || []).map(n => `<div class="exp-empty" style="margin-top:6px;">${esc(n.note)}</div>`).join("");
     const note = (rec ? `<div class="exp-empty" style="margin-top:6px;">${esc(rec.reason)}</div>` : "") + discountNotes;
     return `
-      <div class="team-row-label" style="margin-top:16px;">Captain options <span style="color:var(--ink-muted);font-weight:400;text-transform:none;">-- predicted mean, chance of an 8+ haul (bar) and ownership, this gameweek only</span></div>
+      <div class="team-row-label" style="margin-top:16px;">Captain options <span style="color:var(--ink-muted);font-weight:400;text-transform:none;">-- predicted mean, chance of an 8+ haul (bar), ownership and, where priced, the bookmakers' anytime-scorer chance with the margin removed</span></div>
       ${rows}
       ${note}
     `;

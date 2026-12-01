@@ -1246,10 +1246,12 @@ def main():
         # Mean plus P(8+ haul) -- the quantity the armband is really a bet on. The 80% interval that
         # used to be shown here spanned 0-13 for every realistic option and told you nothing.
         ranked = sorted(starters, key=lambda p: -p["predicted_points"])[:4]
-        print("  Captain options (predicted mean / chance of an 8+ haul / overall ownership):")
+        print("  Captain options (predicted mean / chance of an 8+ haul / overall ownership / bookmakers' chance to score):")
         for p in ranked:
+            market = p.get("p_goal_market")
+            market_note = f"  market {100 * market:>3.0f}% to score" if market is not None and market == market and market > 0 else ""
             print(f"    {p['web_name']:<16} {p['predicted_points']:>5.2f}  "
-                  f"{100 * (p.get('haul_prob') or 0):>4.0f}% haul  {p.get('ownership_pct') or 0:>5.1f}% owned")
+                  f"{100 * (p.get('haul_prob') or 0):>4.0f}% haul  {p.get('ownership_pct') or 0:>5.1f}% owned{market_note}")
         if captain_recommendation:
             print(f"  {captain_recommendation['reason']}")
     def league_note(player):

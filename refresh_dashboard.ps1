@@ -43,6 +43,14 @@ if ($LASTEXITCODE -ne 0) { throw "match_model.py failed" }
 & ".\fpl_env\Scripts\python.exe" leagues_model.py
 if ($LASTEXITCODE -ne 0) { throw "leagues_model.py failed" }
 
+# Player-level bookmaker odds (anytime scorer / assists / shots on target) for the next gameweek,
+# via The Odds API with ODDS_API_KEY from the user environment. 30 credits a gameweek on the free
+# tier. Runs after match_model.py because the margin is removed by scaling to the match model's
+# team expected goals. Non-fatal: a failure here must not stop the refresh.
+Write-Host "`nFetching player-level bookmaker odds for the next gameweek..." -ForegroundColor Cyan
+& ".\fpl_env\Scripts\python.exe" player_odds.py
+if ($LASTEXITCODE -ne 0) { Write-Host "player_odds.py failed -- continuing without market odds" -ForegroundColor Yellow }
+
 Write-Host "`nScoring past picks / picking this gameweek's team..." -ForegroundColor Cyan
 & ".\fpl_env\Scripts\python.exe" pick_team.py
 if ($LASTEXITCODE -ne 0) { throw "pick_team.py failed" }

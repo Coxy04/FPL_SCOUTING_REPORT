@@ -347,12 +347,16 @@ def score_live_snapshots(session):
             continue
         snap = pd.read_csv(path)
         snap = snap[(snap["weeks_ahead"] == 1) & (snap["is_blank"].astype(str).str.lower() != "true")]
+        for column in ("quantile_margin", "xpts_attack_market"):
+            if column not in snap.columns:
+                snap[column] = np.nan
         agg = snap.groupby("id", as_index=False).agg(
             web_name=("web_name", "first"), position=("position", "first"),
             pred=("predicted_points", "sum"), low=("predicted_points_low", "sum"),
             high=("predicted_points_high", "sum"), ownership_pct=("ownership_pct", "first"),
-            margin=("quantile_margin", "sum"),
+            margin=("quantile_margin", "sum"), market=("xpts_attack_market", "sum", ),
         )
+        agg["market"] = snap.groupby("id")["xpts_attack_market"].sum(min_count=1).reindex(agg["id"]).to_numpy()
         live = get_json_with_retry(session, f"{BASE_URL}/event/{gw}/live/")["elements"]
         points = {e["id"]: e["stats"]["total_points"] for e in live}
         minutes = {e["id"]: e["stats"]["minutes"] for e in live}
@@ -367,6 +371,13 @@ def score_live_snapshots(session):
         model_pick = agg.loc[agg["pred"].idxmax()]
         template_pick = agg.loc[agg["ownership_pct"].idxmax()]
         best = agg.loc[agg["actual"].idxmax()]
+        # Bookmaker-implied attacking points (player_odds.py), where the snapshot carries them: the
+        # market's captain and how the market ranks the played pool. This is the four-week test the
+        # GW12 review asked for before any market number is allowed to influence a decision.
+        priced = played[played["market"].notna()]
+        market_captain = agg.loc[agg["market"].idxmax()] if agg["market"].notna().any() else None
+        market_rho = spearman(priced["market"], priced["actual"]) if len(priced) >= 20 else None
+        model_rho_priced = spearman(priced["pred"], priced["actual"]) if len(priced) >= 20 else None
         per_gw.append({
             "event": gw,
             "players_scored": int(len(played)),
@@ -380,6 +391,10 @@ def score_live_snapshots(session):
             "model_captain": {"web_name": model_pick["web_name"], "predicted": round(float(model_pick["pred"]), 2), "actual": int(model_pick["actual"])},
             "template_captain": {"web_name": template_pick["web_name"], "ownership_pct": float(template_pick["ownership_pct"]), "actual": int(template_pick["actual"])},
             "best_captain": {"web_name": best["web_name"], "actual": int(best["actual"])},
+            "market_captain": None if market_captain is None else {"web_name": market_captain["web_name"], "xpts_attack_market": round(float(market_captain["market"]), 2), "actual": int(market_captain["actual"])},
+            "market_spearman": None if market_rho is None else round(market_rho, 3),
+            "model_spearman_on_priced": None if model_rho_priced is None else round(model_rho_priced, 3),
+            "priced_players": int(len(priced)),
             "game_average": finished[gw].get("average_entry_score"),
         })
         played_rows.append(played)
@@ -426,6 +441,10 @@ def score_live_snapshots(session):
             "top10_actual_mean": round(pooled["top10_actual_mean"], 2),
             "model_captain_pts": int(sum(g["model_captain"]["actual"] for g in per_gw)),
             "template_captain_pts": int(sum(g["template_captain"]["actual"] for g in per_gw)),
+            "market_weeks": int(sum(1 for g in per_gw if g["market_captain"])),
+            "market_captain_pts": int(sum(g["market_captain"]["actual"] for g in per_gw if g["market_captain"])),
+            "model_captain_pts_on_market_weeks": int(sum(g["model_captain"]["actual"] for g in per_gw if g["market_captain"])),
+            "template_captain_pts_on_market_weeks": int(sum(g["template_captain"]["actual"] for g in per_gw if g["market_captain"])),
             "best_captain_pts": int(sum(g["best_captain"]["actual"] for g in per_gw)),
         },
         "by_position": by_position,
@@ -499,10 +518,15 @@ def main():
                   f"top-10 actual {g['top10_actual_mean']}, coverage {g['interval_coverage_pct']}% | "
                   f"captain: model {g['model_captain']['web_name']} {g['model_captain']['actual']}, "
                   f"most-owned {g['template_captain']['web_name']} {g['template_captain']['actual']}, "
-                  f"best {g['best_captain']['web_name']} {g['best_captain']['actual']}")
+                  f"best {g['best_captain']['web_name']} {g['best_captain']['actual']}"
+                  + (f" | market: captain {g['market_captain']['web_name']} {g['market_captain']['actual']}, "
+                     f"rho {g['market_spearman']} vs model {g['model_spearman_on_priced']} on {g['priced_players']} priced" if g.get("market_captain") else ""))
         p = live["pooled"]
         print(f"  Pooled: pool Spearman {p['spearman_pool']}, bias {p['pool_bias']:+.2f}; captain pts model {p['model_captain_pts']} "
               f"vs most-owned {p['template_captain_pts']} vs best {p['best_captain_pts']}")
+        if p.get("market_weeks"):
+            print(f"  Market odds, {p['market_weeks']} week(s): captain pts market {p['market_captain_pts']} vs model "
+                  f"{p['model_captain_pts_on_market_weeks']} vs most-owned {p['template_captain_pts_on_market_weeks']} (adopt only after 4 weeks and a clear win)")
         for position, stats in live["by_position"].items():
             print(f"   {position}: n={stats['rows']} pool Spearman {stats['spearman_pool']} bias {stats['pool_bias']:+.2f} coverage {stats['interval_coverage_pct']}%")
         with open(LIVE_SCORECARD_FILE, "w") as f:
