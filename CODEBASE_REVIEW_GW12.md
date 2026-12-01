@@ -259,6 +259,58 @@ his first Bench Boost and Free Hit are unused and will be lost in seven gameweek
 not saving chips for doubles in the first half, because there are none before GW19; they spend
 them on the best available single week.
 
+
+### 6f. How they play: formation, squad shape, and the evidence behind every move
+
+`elite_study_deep.py`, same sample. Every "evidence" number is computed from gameweeks before the
+move was made.
+
+**Formation (share of manager-weeks).** Top 50: 3-4-3 40%, 3-5-2 22%, 4-4-2 19%. Top 100k: 3-4-3
+46%, 3-5-2 24%, 4-4-2 17%. Untouched rank-1M squads and Nathan: 4-4-2 most often (31%, 33%). The
+good tiers play three at the back and seven attackers two weeks in three.
+
+**Squad shape at GW12 (means, £m).**
+
+| | GK | DEF | MID | FWD | Premiums | Bench value | Bench PPG | Nailed of 15 |
+|---|---|---|---|---|---|---|---|---|
+| Top 50 | 9.9 | 27.7 | 35.9 | 28.8 | 1.5 | 23.3 | 4.4 | 13.8 |
+| ~100k | 9.8 | 26.4 | 36.9 | 28.5 | 1.9 | 23.4 | 4.4 | 13.1 |
+| Nathan | 9.8 | 28.4 | 36.5 | 19.6 | 2.0 | 21.6 | 2.8 | 12.0 |
+
+Nathan is £9m light up front (Barry, Furo and a premium) and £1-2m heavy at the back; his bench
+averages 2.8 points a game against the elite's 4.4, and 12 of his 15 are nailed against 13-14.
+
+**What a buy looks like at the moment it is made (tier medians).**
+
+| | Pts last 3 | Season PPG | Mins last 3 | Next-5 FDR | Price | Owned | Model rank in position | Scored next 5 |
+|---|---|---|---|---|---|---|---|---|
+| Top 50 | 15 | 5.3 | 260 | 3.0 | 6.0 | 12.8% | 7 | 21 |
+| ~10k | 17 | 5.5 | 257 | 2.8 | 6.1 | 15.2% | 7 | 21 |
+| ~100k | 17 | 5.5 | 257 | 3.0 | 6.0 | 16.1% | 7 | 19 |
+| Nathan | 19 | 7.3 | 247 | 3.0 | 7.8 | 27.9% | 1.5 | 15 |
+
+- The elite buy the seventh-best player in a position by our model, at £6m, owned by one in
+  seven managers, nailed (85-90% had played 60+ minutes in each of the last three) and in decent
+  form. Nathan buys the best-ranked, dearest, most-owned player in form, and gets less from him.
+- Share of buys already owned by more than 30% of the game: elite 8-10%, Nathan 36%. Share owned
+  by under 10%: elite 32-39%, Nathan 18%. They move early; he moves with the crowd.
+- Just hauled last week: elite 38-49% of buys, Nathan 45%. That pattern is not the difference;
+  price, ownership and position-rank are.
+
+**What a sell looks like.** Elite sells have a model rank of 27-38 in position and 28-35% carry a
+minutes risk (under 180 of the last 270); they then score 8-10 over five weeks. Nathan's sells
+follow a bad run (45% after under 6 points in three games, against 22-29%), have a model rank of
+44, and then score 18 over five weeks. He sells on noise; they sell on structure.
+
+**Captaincy by week, top-100k tier.** Not blind Haaland: Fernandes 60% in GW2, Palmer 64% in GW4,
+a three-way split in GW6, Calvert-Lewin 42% in GW12. When they deviate it is as a bloc, on the
+fixture, and the bloc is right more often than any individual.
+
+**The moves that defined the season (top 100k, of 50 managers):** GW3 Cherki 21 / Foden 19 in, Mbeumo
+22 out. GW4 Rogers 33 / Palmer 31 / Konsa 26 in, Fernandes 22 out. GW9 N.Jackson 36 in, João Pedro
+43 out, the same week. GW12 Calvert-Lewin 19 / Wirtz 16 in, Palmer and Raya 10 out. Nathan bought
+João Pedro in GW6, three weeks before 43 of 50 top-100k managers sold him.
+
 ---
 
 ## 7. What the community and the commercial tools use that we do not
