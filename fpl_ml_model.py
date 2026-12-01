@@ -114,6 +114,9 @@ FEATURES = [
     "threat",
     "creativity",
     "starts",
+    "flow_prev_pct",
+    "own_prev_pct",
+    "own_change_prev",
     "position_GK",
     "position_DEF",
     "position_MID",
@@ -141,6 +144,34 @@ PPG_FEATURES = ["points_form", "season_ppg"]
 # interest out-ranked the production model on the next five weeks (0.35 vs 0.24, GW9-12 2026-27).
 # Lagged like every other match stat. ablation_api_features.py is the replay evidence.
 API_FEATURES = ["bps", "ict_index", "threat", "creativity", "starts"]
+
+# Transfer flow: what managers did in the PREVIOUS gameweek's window (net transfers in and
+# ownership, as % of all managers, and the change in ownership). The old single-week test said
+# market signals predict price, not points; breakout_rules_history.py then found the week's
+# heaviest inflows out-scored same-position regulars by ~1 pt/week over the next five in both
+# archived seasons, and ablation_flow_features.py (replay, 8 cutoffs) is the first test where a
+# feature improved BOTH horizons: next-week rho 0.117 -> 0.137 (top-10 actual 4.77 -> 5.09),
+# five-week rho 0.360 -> 0.372 (top-15 24.0 -> 24.5), GK 0.21 -> 0.35. Managers in the game =
+# sum of that round's `selected` over all players / 15 (every squad has 15), so no outside count.
+FLOW_FEATURES = ["flow_prev_pct", "own_prev_pct", "own_change_prev"]
+
+
+def flow_by_round(per_round):
+    """per_round: DataFrame with columns element, round, selected, transfers_balance (one row per
+    player per round, double gameweeks already summed). Returns it with own_pct / flow_pct for the
+    round and the lagged FLOW_FEATURES (previous round), keyed by element and round."""
+    f = per_round.copy()
+    managers = f.groupby("round")["selected"].sum() / 15.0
+    f["n"] = f["round"].map(managers).replace(0, np.nan)
+    f["own"] = 100 * f["selected"] / f["n"]
+    f["flow"] = 100 * f["transfers_balance"] / f["n"]
+    f = f.sort_values(["element", "round"])
+    g = f.groupby("element")
+    f["own_prev_pct"] = g["own"].shift(1)
+    f["flow_prev_pct"] = g["flow"].shift(1)
+    f["own_change_prev"] = f["own_prev_pct"] - g["own"].shift(2)
+    f[FLOW_FEATURES] = f[FLOW_FEATURES].fillna(0)
+    return f
 
 # ablation_ppg_features.py (deployment replay, 8 cutoffs) and backtest_model.py both came back a
 # wash overall: next-week cross-position rho 0.111 -> 0.117, five-week-sum rho 0.375 -> 0.363 with
@@ -719,6 +750,15 @@ def build_prior_season_rows(merged_gw, difficulty_lookup, team_names, id_map, te
     gw = gw.sort_values(["element", "GW"]).reset_index(drop=True)
     gw["actual_minutes"] = gw["minutes"]
     gw = add_lagged_match_form(gw, group_col="element")
+    if "selected" in gw and "transfers_balance" in gw:
+        per_round = (gw.assign(selected=pd.to_numeric(gw["selected"], errors="coerce").fillna(0),
+                               transfers_balance=pd.to_numeric(gw["transfers_balance"], errors="coerce").fillna(0))
+                     .groupby(["element", "GW"]).agg(selected=("selected", "max"), transfers_balance=("transfers_balance", "sum"))
+                     .reset_index().rename(columns={"GW": "round"}))
+        flows = flow_by_round(per_round)[["element", "round"] + FLOW_FEATURES].rename(columns={"round": "GW"})
+        gw = gw.merge(flows, on=["element", "GW"], how="left")
+    for column in FLOW_FEATURES:
+        gw[column] = gw[column].fillna(0) if column in gw else 0.0
     rest_days_lookup = rest_days_lookup or {}
     # Keyed by THAT SEASON's own player id (row.element below), not the current-day id -- sourced
     # from that season's own players_raw.csv snapshot via load_prior_season_archive, so this is
@@ -775,6 +815,9 @@ def build_prior_season_rows(merged_gw, difficulty_lookup, team_names, id_map, te
                 "threat": row.threat,
                 "creativity": row.creativity,
                 "starts": row.starts,
+                "flow_prev_pct": row.flow_prev_pct,
+                "own_prev_pct": row.own_prev_pct,
+                "own_change_prev": row.own_change_prev,
                 "points_form": row.points_form,
                 "season_ppg": row.season_ppg,
                 "own_days_rest": own_rest,
@@ -832,6 +875,9 @@ def add_features(frame):
         "threat",
         "creativity",
         "starts",
+        "flow_prev_pct",
+        "own_prev_pct",
+        "own_change_prev",
     ]
     for column in numeric:
         frame[column] = pd.to_numeric(frame[column], errors="coerce").fillna(0)
@@ -943,8 +989,40 @@ def set_piece_flags(player):
     }
 
 
+def current_season_flows(histories):
+    """{(element, round): {flow feature: value}} from every player's FPL match history."""
+    rows = []
+    for pid, history in (histories or {}).items():
+        for m in history:
+            rows.append({"element": pid, "round": m.get("round"), "selected": float(m.get("selected") or 0), "transfers_balance": float(m.get("transfers_balance") or 0)})
+    if not rows:
+        return {}
+    per_round = pd.DataFrame(rows).groupby(["element", "round"]).agg(selected=("selected", "max"), transfers_balance=("transfers_balance", "sum")).reset_index()
+    f = flow_by_round(per_round)
+    return {(int(r.element), int(r.round)): {c: float(getattr(r, c)) for c in FLOW_FEATURES} for r in f.itertuples()}
+
+
+def latest_flows(histories, last_round):
+    """Flow features for predicting the gameweek after `last_round`: the same lag as training (the
+    window before the last played round becomes 'previous'), i.e. the features a row for round
+    last_round + 1 would have had."""
+    rows = []
+    for pid, history in (histories or {}).items():
+        for m in history:
+            if m.get("round") is not None and m["round"] <= last_round:
+                rows.append({"element": pid, "round": m["round"], "selected": float(m.get("selected") or 0), "transfers_balance": float(m.get("transfers_balance") or 0)})
+    if not rows:
+        return {}
+    per_round = pd.DataFrame(rows).groupby(["element", "round"]).agg(selected=("selected", "max"), transfers_balance=("transfers_balance", "sum")).reset_index()
+    nxt = per_round[per_round["round"] == last_round].assign(round=last_round + 1, selected=0.0, transfers_balance=0.0)
+    f = flow_by_round(pd.concat([per_round, nxt], ignore_index=True))
+    f = f[f["round"] == last_round + 1]
+    return {int(r.element): {c: float(getattr(r, c)) for c in FLOW_FEATURES} for r in f.itertuples()}
+
+
 def build_training_rows(elements, fixtures, teams, session, team_form_lookup, understat_matches, histories=None):
     difficulty_lookup = make_fixture_lookup(fixtures)
+    flows = current_season_flows(histories)
     rest_days_lookup = build_rest_days_lookup(fixtures)
     rows = []
     for player in elements:
@@ -1013,6 +1091,7 @@ def build_training_rows(elements, fixtures, teams, session, team_form_lookup, un
                     "threat": lagged["threat"],
                     "creativity": lagged["creativity"],
                     "starts": lagged["starts"],
+                    **flows.get((player["id"], int(match.get("round") or 0)), {c: 0.0 for c in FLOW_FEATURES}),
                     "points_form": lagged["points_form"],
                     "season_ppg": lagged["season_ppg"],
                     "own_days_rest": own_rest,
@@ -1046,6 +1125,8 @@ def recent_player_features(elements, fixtures, teams, session, current_team_form
     difficulty_lookup = make_fixture_lookup(fixtures)
     rest_days_lookup = build_rest_days_lookup(fixtures)
     target_events = upcoming_event_numbers(fixtures, MAX_FUTURE_GAMEWEEKS)
+    played_rounds = [m.get("round") for h in (histories or {}).values() for m in h if m.get("round") is not None]
+    flows_next = latest_flows(histories, max(played_rounds)) if played_rounds else {}
     team_codes = team_codes or {}
     team_short_names = team_short_names or {}
     rows = []
@@ -1121,6 +1202,7 @@ def recent_player_features(elements, fixtures, teams, session, current_team_form
             "threat": averages.get("threat", 0),
             "creativity": averages.get("creativity", 0),
             "starts": averages.get("starts", 0),
+            **flows_next.get(player["id"], {c: 0.0 for c in FLOW_FEATURES}),
             "saves": averages.get("saves", 0),
             "xa90": player_stats.get("xa90", 0),
             "xgchain90": player_stats.get("xgchain90", 0),
