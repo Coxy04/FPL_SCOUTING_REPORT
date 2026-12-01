@@ -12,7 +12,13 @@ $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 $TUNE_EVERY_DAYS = 28
 
-Write-Host "Backtesting current accuracy..." -ForegroundColor Cyan
+# Regression tests first (tests/test_core.py, no network): a broken change stops the run here,
+# before anything is retrained, rewritten or published.
+Write-Host "Running regression tests..." -ForegroundColor Cyan
+& ".pl_env\Scripts\python.exe" -W ignore -m unittest discover -s tests
+if ($LASTEXITCODE -ne 0) { throw "tests failed -- nothing refreshed" }
+
+Write-Host "`nBacktesting current accuracy..." -ForegroundColor Cyan
 & ".\fpl_env\Scripts\python.exe" backtest_model.py
 if ($LASTEXITCODE -ne 0) { throw "backtest_model.py failed" }
 
@@ -77,7 +83,7 @@ Write-Host "`nBuilding dashboard..." -ForegroundColor Cyan
 if ($LASTEXITCODE -ne 0) { throw "build_dashboard.py failed" }
 
 Write-Host "`nPushing to GitHub Pages..." -ForegroundColor Cyan
-git add fpl_ml_model.py fpl_ml_accuracy_history.jsonl fpl_ml_team_history.jsonl my_fpl_team_history.jsonl prediction_history docs/index.html
+git add fpl_ml_tuned.json fpl_ml_accuracy_history.jsonl fpl_ml_team_history.jsonl my_fpl_team_history.jsonl prediction_history docs/index.html
 
 $staged = git diff --cached --name-only
 if ($staged) {

@@ -21,7 +21,7 @@ import pandas as pd
 import pulp
 import requests
 
-from fpl_ml_model import POSITION_MAP, ensure_utf8_stdout
+from fpl_ml_model import LEGACY_SEASON, make_session, POSITION_MAP, ensure_utf8_stdout, season_of
 from pick_team import (
     BASE_URL,
     BENCH_WEIGHT,
@@ -1045,7 +1045,7 @@ def load_all_players(horizon=HORIZON_GAMEWEEKS, start_week=1, blend=False):
 
 
 def main():
-    session = requests.Session()
+    session = make_session()
     entry, event, picks_data = fetch_current_squad(session, MY_TEAM_ID)
     bank_raw = picks_data["entry_history"]["bank"]
     team_value_raw = picks_data["entry_history"]["value"]
@@ -1297,6 +1297,11 @@ def main():
     # Banking as a first-class option, valued on the same scale as acting now rather than assumed
     # to be worth zero. See evaluate_bank_plans.
     bank_plans = evaluate_bank_plans(current_ids, selling_prices, bank_raw, free_transfers)
+    # Price timing on every move in every plan (see compute_price_pressure: top/bottom decile of the
+    # week's net flow -> 12-16% rise / 15-26% fall next GW, wrong direction under 0.5%). Timing only.
+    for plan in bank_plans:
+        for p in plan["transfers_in"] + plan["transfers_out"]:
+            p["price_pressure"] = price_pressure.get(p["id"])
     chip_timing = evaluate_chip_timing(current_ids, selling_prices, bank_raw)
     first_set_chips = first_set_chip_advice(chip_timing, first_set_used, upcoming_event)
 
@@ -1340,7 +1345,8 @@ def main():
             if not line.strip():
                 continue
             past = json.loads(line)
-            if past.get("upcoming_event") == upcoming_event and past.get("recommended"):
+            if (past.get("upcoming_event") == upcoming_event and past.get("season", LEGACY_SEASON) == season_of(bootstrap)
+                    and past.get("recommended")):
                 previous_move = past["recommended"]
     if previous_move and recommended_plan:
         prev_in, prev_out = set(previous_move["in_ids"]), set(previous_move["out_ids"])
@@ -1418,6 +1424,7 @@ def main():
     with open(HISTORY_FILE, "a", encoding="utf-8") as f:
         f.write(json.dumps({
             "generated_at": datetime.now(timezone.utc).isoformat(),
+            "season": season_of(bootstrap),
             "event": event, "upcoming_event": upcoming_event,
             "recommended": ({
                 "wait_weeks": recommended_plan["wait_weeks"], "transfers": recommended_plan["transfers"],

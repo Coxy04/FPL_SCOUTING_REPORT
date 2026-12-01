@@ -68,11 +68,15 @@ def load_manager(session, entry_id, last_gw, refresh):
     return {"history": history, "transfers": transfers, "picks": picks}
 
 
-def load_snapshots():
+def load_snapshots(season=None):
+    from fpl_ml_model import LEGACY_SEASON, snapshot_season
+    season = season or LEGACY_SEASON
     snaps = {}
     for path in sorted(SNAPSHOT_DIR.glob("gw*.csv.gz")):
         gw = int(path.stem[2:4])
         f = pd.read_csv(path)
+        if snapshot_season(f) != season:
+            continue
         f = f[f["weeks_ahead"] == 1].drop_duplicates("id").set_index("id")
         snaps[gw] = f
     return snaps

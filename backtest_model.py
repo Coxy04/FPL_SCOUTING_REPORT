@@ -36,6 +36,7 @@ from sklearn.metrics import roc_auc_score
 from understatapi import UnderstatClient
 
 from fpl_ml_model import (
+    make_session,
     BASE_URL,
     HAUL_THRESHOLD,
     POSITION_FEATURES,
@@ -133,19 +134,13 @@ def selection_loss(metrics):
 
 
 def apply_quantile_margin_to_source(margins):
-    """Rewrites QUANTILE_MARGIN in fpl_ml_model.py in place -- unlike tune_model.py's hyperparameter
-    search, this isn't gated behind an improvement threshold: it's a direct calibration correction,
-    not a noisy search, so it's safe (and necessary) to keep it current on every run. Git tracks
-    every change, so a bad update is always a `git revert` away."""
-    text = open(MODEL_FILE, encoding="utf-8").read()
-    pairs = ", ".join(f'"{k}": {v!r}' for k, v in margins.items())
-    new_line = f"QUANTILE_MARGIN = {{{pairs}}}"
-
-    start = text.index("QUANTILE_MARGIN = {")
-    end = text.index("\n", start)
-    text = text[:start] + new_line + text[end:]
-    open(MODEL_FILE, "w", encoding="utf-8").write(text)
-    print(f"Applied to {MODEL_FILE}: QUANTILE_MARGIN updated.")
+    """Saves the calibrated QUANTILE_MARGIN to fpl_ml_tuned.json (read by fpl_ml_model at import).
+    Not gated behind an improvement threshold: it's a direct calibration correction, not a noisy
+    search, so it's kept current on every run. It used to rewrite fpl_ml_model.py in place, which
+    the refresh then committed along with any uncommitted code edits."""
+    from fpl_ml_model import TUNED_FILE, save_tuned
+    save_tuned("quantile_margin", margins)
+    print(f"Saved to {TUNED_FILE}: quantile_margin updated.")
 
 
 def build_backtest_elements(merged_gw, player_idlist):
@@ -339,6 +334,8 @@ def score_live_snapshots(session):
     hindsight best) and the live conformal margin for the intervals."""
     bootstrap = get_json_with_retry(session, f"{BASE_URL}/bootstrap-static/")
     finished = {e["id"]: e for e in bootstrap["events"] if e.get("finished")}
+    from fpl_ml_model import season_of, snapshot_season
+    season = season_of(bootstrap)
     per_gw = []
     played_rows = []
     for path in sorted(PREDICTION_HISTORY_DIR.glob("gw*.csv.gz")):
@@ -346,6 +343,8 @@ def score_live_snapshots(session):
         if gw not in finished:
             continue
         snap = pd.read_csv(path)
+        if snapshot_season(snap) != season:
+            continue  # last season's snapshot for the same gameweek number
         snap = snap[(snap["weeks_ahead"] == 1) & (snap["is_blank"].astype(str).str.lower() != "true")]
         for column in ("quantile_margin", "xpts_attack_market", "elite_interest"):
             if column not in snap.columns:
@@ -511,7 +510,7 @@ def main():
     overall_loss = float(np.mean([r["selection_loss"] for r in results])) if results else None
     print(f"\nOverall (mean across positions): selection loss {overall_loss:.4f}, MAE {overall_model_mae:.3f} vs baseline {overall_baseline_mae:.3f}")
 
-    session = requests.Session()
+    session = make_session()
     try:
         live = score_live_snapshots(session)
     except requests.RequestException as exc:

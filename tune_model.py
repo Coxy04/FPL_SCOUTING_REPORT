@@ -130,21 +130,11 @@ def build_dataset():
 
 
 def apply_params_to_source(position_params):
-    """Rewrites POSITION_MODEL_PARAMS in fpl_ml_model.py in place. Only called when --apply is
-    passed; git tracks every change this makes, so a bad update is always a `git revert` away."""
-    text = open(MODEL_FILE, encoding="utf-8").read()
-    lines = ["POSITION_MODEL_PARAMS = {"]
-    for position, params in position_params.items():
-        pairs = ", ".join(f'"{k}": {v!r}' for k, v in params.items())
-        lines.append(f'    "{position}": {{{pairs}}},')
-    lines.append("}")
-    new_block = "\n".join(lines)
-
-    start = text.index("POSITION_MODEL_PARAMS = {")
-    end = text.index("\n}\n", start) + len("\n}")
-    text = text[:start] + new_block + text[end:]
-    open(MODEL_FILE, "w", encoding="utf-8").write(text)
-    print(f"Applied to {MODEL_FILE}: POSITION_MODEL_PARAMS updated.")
+    """Saves POSITION_MODEL_PARAMS to fpl_ml_tuned.json (read by fpl_ml_model at import). Only
+    called when --apply is passed. It used to rewrite fpl_ml_model.py in place."""
+    from fpl_ml_model import TUNED_FILE, save_tuned
+    save_tuned("position_model_params", position_params)
+    print(f"Saved to {TUNED_FILE}: position_model_params updated.")
 
 
 def main():

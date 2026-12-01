@@ -37,7 +37,7 @@ import requests
 from sklearn.metrics import roc_auc_score
 
 from elite_study import CACHE, MY_TEAM_ID, TIERS, cached_json, load_manager, load_snapshots, sample_tier
-from fpl_ml_model import PREDICTION_HISTORY_DIR, POSITION_MAP, ensure_utf8_stdout, fetch_all_histories, get_json
+from fpl_ml_model import make_session, PREDICTION_HISTORY_DIR, POSITION_MAP, ensure_utf8_stdout, fetch_all_histories, get_json
 
 OUTPUT_CSV = "fpl_ml_elite_interest.csv"
 OUTPUT_JSON = "fpl_ml_elite_interest.json"
@@ -159,7 +159,7 @@ def attach(gw, frame):
 
 def main():
     resample = "--resample" in sys.argv
-    session = requests.Session()
+    session = make_session()
     session.headers.update({"User-Agent": "Mozilla/5.0"})
     boot = get_json(session, "bootstrap-static/")
     elements = {e["id"]: e for e in boot["elements"]}

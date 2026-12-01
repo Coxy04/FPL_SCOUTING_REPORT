@@ -27,6 +27,7 @@ import requests
 from scipy.stats import poisson
 
 from fpl_ml_model import (
+    make_session,
     BASE_URL, MAX_FUTURE_GAMEWEEKS, TEAM_MATCHES_FILE, ensure_utf8_stdout, load_prior_season_archive, team_matches_from_archive,
 )
 
@@ -190,10 +191,11 @@ def predict_live(params):
     current = fixtures_from_team_matches(tm)
     prior = archive_fixtures("2025-26")
     _, ratings = walk_forward(current, params, prior_fixtures=prior, start_index=10 ** 6)
-    bootstrap = requests.get(f"{BASE_URL}/bootstrap-static/", timeout=60).json()
+    session = make_session()
+    bootstrap = session.get(f"{BASE_URL}/bootstrap-static/", timeout=60).json()
     teams = {t["id"]: t["name"] for t in bootstrap["teams"]}
     short = {t["id"]: t["short_name"] for t in bootstrap["teams"]}
-    fixtures = requests.get(f"{BASE_URL}/fixtures/", timeout=60).json()
+    fixtures = session.get(f"{BASE_URL}/fixtures/", timeout=60).json()
     upcoming_events = sorted({f["event"] for f in fixtures if f.get("event") and not f.get("finished_provisional")})[:MAX_FUTURE_GAMEWEEKS]
     rows = []
     for f in fixtures:

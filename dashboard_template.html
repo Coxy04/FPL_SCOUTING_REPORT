@@ -316,8 +316,15 @@ document.getElementById("gwtag").textContent = `GW${gw}`;
   // transfers card
   const plan = T.recommended_plan;
   const hold = !T.recommended_transfers || !plan;
+  // Price timing from compute_price_pressure (top/bottom decile of this week's net transfers: 12-16% rise
+  // / 15-26% fall at the next price change, almost never the wrong way). Timing only, never the reason.
+  const priceNote = (p, side) => { const d = p && p.price_pressure && p.price_pressure.direction;
+    if (side === "in" && d === "rising") return ' <span class="pill good" title="In the top tenth of this week's net transfers: usually rises at the next price change">buy before rise</span>';
+    if (side === "out" && d === "falling") return ' <span class="pill bad" title="In the bottom tenth of this week's net transfers: usually falls at the next price change">sell before fall</span>';
+    if (side === "in" && d === "falling") return ' <span class="pill" title="Likely to fall: no rush to buy">may get cheaper</span>';
+    return ""; };
   const movesHtml = (outs, ins) => outs.map((o, i) => { const n = ins[i] || {}; const ro = nextRow(o.id) || o, ri = nextRow(n.id) || n;
-    return `<div class="move"><div class="who">${shirt(ro.team_code)}<div><div class="name">${esc(o.web_name)}</div><div class="sub">${cost(o.now_cost)} · PPG ${fmt(ro.season_ppg)}</div></div></div><div class="arrow">→</div><div class="who">${shirt(ri.team_code)}<div><div class="name">${esc(n.web_name)}</div><div class="sub">${cost(n.now_cost)} · PPG ${fmt(ri.season_ppg)}${num(ri.elite_interest) !== null ? " · elite " + pct(ri.elite_interest) : ""}${num(n.league_ownership_pct) !== null ? " · " + fmt(n.league_ownership_pct, 0) + "% of rivals" : ""}</div></div></div></div>`; }).join("");
+    return `<div class="move"><div class="who">${shirt(ro.team_code)}<div><div class="name">${esc(o.web_name)}${priceNote(o, "out")}</div><div class="sub">${cost(o.now_cost)} · PPG ${fmt(ro.season_ppg)}</div></div></div><div class="arrow">→</div><div class="who">${shirt(ri.team_code)}<div><div class="name">${esc(n.web_name)}${priceNote(n, "in")}</div><div class="sub">${cost(n.now_cost)} · PPG ${fmt(ri.season_ppg)}${num(ri.elite_interest) !== null ? " · elite " + pct(ri.elite_interest) : ""}${num(n.league_ownership_pct) !== null ? " · " + fmt(n.league_ownership_pct, 0) + "% of rivals" : ""}</div></div></div></div>`; }).join("");
   let tcard;
   if (hold) {
     tcard = `<div class="card rec"><div class="card-title"><h3>Transfers</h3><span class="pill accent">Hold</span></div><div class="big">Bank it</div><div class="note">Nothing beats the current squad by enough to act. Next week you would have ${T.next_week_free_transfers_if_hold} free transfer${T.next_week_free_transfers_if_hold === 1 ? "" : "s"}.${T.hit_rejected_as_marginal ? " A hit was on the table but inside the noise." : ""}</div></div>`;

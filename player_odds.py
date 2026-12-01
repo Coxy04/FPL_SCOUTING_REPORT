@@ -41,7 +41,7 @@ import numpy as np
 import pandas as pd
 import requests
 
-from fpl_ml_model import PREDICTION_HISTORY_DIR, POSITION_MAP, ensure_utf8_stdout, get_json
+from fpl_ml_model import make_session, PREDICTION_HISTORY_DIR, POSITION_MAP, ensure_utf8_stdout, get_json
 
 API = "https://api.the-odds-api.com/v4/sports/soccer_epl"
 MARKETS = "player_goal_scorer_anytime,player_assists,player_shots_on_target"
@@ -257,7 +257,7 @@ def attach(gw, snap):
 
 
 def main():
-    session = requests.Session()
+    session = make_session()
     session.headers.update({"User-Agent": "Mozilla/5.0"})
     gw, start, cutoff = target_gameweek(session)
     raw_dir = RAW_DIR / f"gw{gw:02d}"

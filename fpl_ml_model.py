@@ -266,6 +266,30 @@ def make_quantile_model(position, alpha):
 # being backed by a real, current measurement rather than trusting the model's raw quantile output.
 QUANTILE_MARGIN = {"GK": 0.104, "DEF": 0.878, "MID": 0.981, "FWD": 0.853}
 
+# Tuned and calibrated values live in fpl_ml_tuned.json, not in this file. backtest_model.py and
+# tune_model.py used to rewrite the two blocks above in place, and the refresh then committed this
+# file -- sweeping any uncommitted code edits into a "Refresh dashboard data" commit, and silently
+# overwriting a hand-set override once. The blocks above are now only the fallback defaults.
+TUNED_FILE = Path("fpl_ml_tuned.json")
+
+
+def load_tuned():
+    try:
+        return json.loads(TUNED_FILE.read_text(encoding="utf-8")) if TUNED_FILE.exists() else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_tuned(key, value):
+    data = load_tuned()
+    data[key] = value
+    TUNED_FILE.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
+
+
+_tuned = load_tuned()
+POSITION_MODEL_PARAMS.update(_tuned.get("position_model_params", {}))
+QUANTILE_MARGIN.update(_tuned.get("quantile_margin", {}))
+
 
 def get_quantile_margin(position):
     return QUANTILE_MARGIN.get(position, 0.0)
@@ -310,6 +334,39 @@ def compute_sample_weights(dates, half_life_days=RECENCY_HALF_LIFE_DAYS, as_of=N
     days_ago = (as_of - parsed).dt.days.clip(lower=0)
     weights = 0.5 ** (days_ago / half_life_days)
     return weights.fillna(weights.median())
+
+
+# Season labels. Everything keyed by gameweek alone (prediction snapshots, the model's pick history,
+# the transfer-recommendation history) would silently mix seasons next August: GW1 2027-28 would
+# overwrite or match GW1 2026-27. Records written before labels existed are this season's.
+LEGACY_SEASON = "2026-27"
+
+
+def season_of(bootstrap):
+    """'2026-27' style label from the first gameweek's deadline."""
+    first = min(bootstrap["events"], key=lambda e: e["id"])
+    year = int(first["deadline_time"][:4])
+    return f"{year}-{str(year + 1)[-2:]}"
+
+
+def snapshot_season(frame):
+    return str(frame["season"].iloc[0]) if "season" in frame.columns and len(frame) else LEGACY_SEASON
+
+
+def make_session():
+    """A requests session that retries transient failures (connection resets, 429 and 5xx) with
+    backoff. The FPL API returns 503s for an hour or so after a deadline; one bare request failing
+    used to kill a whole refresh. Every production module builds its session here."""
+    from requests.adapters import HTTPAdapter
+    from urllib3.util.retry import Retry
+    session = requests.Session()
+    retry = Retry(total=5, connect=5, read=5, status=5, backoff_factor=1.5, status_forcelist=(429, 500, 502, 503, 504),
+                  allowed_methods=frozenset(["GET"]), raise_on_status=False)
+    adapter = HTTPAdapter(max_retries=retry)
+    session.mount("https://", adapter)
+    session.mount("http://", adapter)
+    session.headers.update({"User-Agent": "Mozilla/5.0"})
+    return session
 
 
 def ensure_utf8_stdout():
@@ -1283,7 +1340,7 @@ def recent_player_features(elements, fixtures, teams, session, current_team_form
     return pd.DataFrame(rows)
 
 
-def save_prediction_snapshot(output, target_event, generated_at):
+def save_prediction_snapshot(output, target_event, generated_at, season=LEGACY_SEASON):
     """Archives what the model predicted going into a given gameweek, one file per gameweek.
 
     Re-running within the same gameweek overwrites that gameweek's file rather than piling up
@@ -1294,7 +1351,16 @@ def save_prediction_snapshot(output, target_event, generated_at):
     columns = [c for c in PREDICTION_HISTORY_COLUMNS if c in output.columns]
     snapshot = output[columns].copy()
     snapshot.insert(0, "generated_at", generated_at)
+    snapshot.insert(0, "season", season)
     path = PREDICTION_HISTORY_DIR / f"gw{int(target_event):02d}.csv.gz"
+    # A file from an earlier season with the same gameweek number is moved to archive/<season>/,
+    # never overwritten.
+    if path.exists():
+        old_season = snapshot_season(pd.read_csv(path, nrows=1))
+        if old_season != season:
+            archive = PREDICTION_HISTORY_DIR / "archive" / old_season
+            archive.mkdir(parents=True, exist_ok=True)
+            path.replace(archive / path.name)
     snapshot.to_csv(path, index=False, compression="gzip")
     return path
 
@@ -1332,7 +1398,7 @@ def get_target_event(events, fixtures):
 
 def main():
     print("Loading FPL data...")
-    session = requests.Session()
+    session = make_session()
     bootstrap = get_json(session, "bootstrap-static/")
     fixtures = get_json(session, "fixtures/")
     target_event = get_target_event(bootstrap["events"], fixtures)
@@ -1527,7 +1593,7 @@ def main():
     generated_at = datetime.now(timezone.utc).isoformat()
     output = upcoming.sort_values(["weeks_ahead", "predicted_points"], ascending=[True, False])
     output.to_csv(OUTPUT_FILE, index=False)
-    snapshot_path = save_prediction_snapshot(output, target_event, generated_at)
+    snapshot_path = save_prediction_snapshot(output, target_event, generated_at, season_of(bootstrap))
 
     nearest = upcoming[upcoming["weeks_ahead"] == 1]
     gems = nearest[

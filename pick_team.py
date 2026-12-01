@@ -33,7 +33,9 @@ import pandas as pd
 import pulp
 import requests
 
-from fpl_ml_model import ensure_utf8_stdout
+from fpl_ml_model import LEGACY_SEASON, make_session, ensure_utf8_stdout, season_of
+
+SEASON = LEGACY_SEASON
 
 BASE_URL = "https://fantasy.premierleague.com/api"
 PREDICTIONS_FILE = Path("fpl_ml_predictions.csv")
@@ -195,6 +197,7 @@ def pick_new_team(event):
     template = pick_squad(players, value_key="ownership_pct")
 
     entry = {
+        "season": SEASON,
         "event": int(event),
         "picked_at": datetime.now(timezone.utc).isoformat(),
         "squad": squad,
@@ -235,15 +238,18 @@ def score_pick(entry, session, event_info=None):
 
 
 def main():
-    session = requests.Session()
+    session = make_session()
     bootstrap = session.get(f"{BASE_URL}/bootstrap-static/", timeout=30).json()
     events = {e["id"]: e for e in bootstrap["events"]}
 
     history = load_history()
+    global SEASON
+    SEASON = season_of(bootstrap)
+    this_season = lambda e: e.get("season", LEGACY_SEASON) == SEASON
 
     # 1. Score any finished-but-unscored past pick.
     for entry in history:
-        if entry["actual_total"] is not None:
+        if entry["actual_total"] is not None or not this_season(entry):
             continue
         event = events.get(entry["event"])
         if event and event["finished"] and event["data_checked"]:
@@ -260,7 +266,7 @@ def main():
         print("No upcoming-gameweek predictions found -- run fpl_ml_model.py first.")
     else:
         upcoming_event = int(nearest["event"].min())
-        already_picked = any(e["event"] == upcoming_event for e in history)
+        already_picked = any(e["event"] == upcoming_event and this_season(e) for e in history)
         if already_picked:
             print(f"Already have a pick for GW{upcoming_event}, skipping.")
         else:
