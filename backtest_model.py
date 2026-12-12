@@ -346,16 +346,18 @@ def score_live_snapshots(session):
         if snapshot_season(snap) != season:
             continue  # last season's snapshot for the same gameweek number
         snap = snap[(snap["weeks_ahead"] == 1) & (snap["is_blank"].astype(str).str.lower() != "true")]
-        for column in ("quantile_margin", "xpts_attack_market", "elite_interest"):
+        for column in ("quantile_margin", "xpts_attack_market", "xpts_market", "elite_interest"):
             if column not in snap.columns:
                 snap[column] = np.nan
+        # Full market points (attack + clean sheets) from GW15 on; attacking-only before it.
+        snap["market_value"] = snap["xpts_market"].where(snap["xpts_market"].notna(), snap["xpts_attack_market"])
         agg = snap.groupby("id", as_index=False).agg(
             web_name=("web_name", "first"), position=("position", "first"),
             pred=("predicted_points", "sum"), low=("predicted_points_low", "sum"),
             high=("predicted_points_high", "sum"), ownership_pct=("ownership_pct", "first"),
             margin=("quantile_margin", "sum"), market=("xpts_attack_market", "sum", ),
         )
-        agg["market"] = snap.groupby("id")["xpts_attack_market"].sum(min_count=1).reindex(agg["id"]).to_numpy()
+        agg["market"] = snap.groupby("id")["market_value"].sum(min_count=1).reindex(agg["id"]).to_numpy()
         agg["interest"] = snap.groupby("id")["elite_interest"].first().reindex(agg["id"]).to_numpy()
         live = get_json_with_retry(session, f"{BASE_URL}/event/{gw}/live/")["elements"]
         points = {e["id"]: e["stats"]["total_points"] for e in live}

@@ -47,6 +47,12 @@ API = "https://api.the-odds-api.com/v4/sports/soccer_epl"
 MARKETS = "player_goal_scorer_anytime,player_assists,player_shots_on_target"
 RAW_DIR = Path("odds_cache/player_props")
 RAW_MAX_AGE_HOURS = 12
+# Match odds (result + over/under 2.5) per fixture, for each side's expected goals and so its
+# clean-sheet chance: P(clean sheet) = P(opponent scores 0) = exp(-opponent lambda) under the same
+# Poisson fit odds_features.fit_lambdas uses on historic odds. UK books (Pinnacle, the exchanges
+# and the high-street books), 2 credits a fixture. Nathan, 2026-12-12: "we can get odds on a clean sheet?"
+MATCH_DIR = Path("odds_cache/match_odds")
+CS_POINTS = {"GK": 4, "DEF": 4, "MID": 1, "FWD": 0}
 MATCH_PREDICTIONS_FILE = "fpl_ml_match_predictions.json"
 LEAGUE_AVG_TEAM_GOALS = 1.45
 ASSISTS_PER_GOAL = 0.75
@@ -97,6 +103,54 @@ def fetch_raw(gw, start, cutoff, key):
         fetched += 1
         print(f"  {e['home_team']} v {e['away_team']}: {len(d.get('bookmakers', []))} bookmakers (credits remaining {r.headers.get('x-requests-remaining')})")
     print(f"GW{gw}: {len(events)} fixtures, {fetched} newly fetched, raw files in {out}")
+    return out
+
+
+def fetch_match_odds(gw, start, cutoff, key):
+    out = MATCH_DIR / f"gw{gw:02d}"
+    out.mkdir(parents=True, exist_ok=True)
+    events = requests.get(f"{API}/events", params={"apiKey": key}, timeout=30).json()
+    events = [e for e in events if start <= e["commence_time"] < cutoff]
+    for e in events:
+        path = out / f"{e['id']}.json"
+        if path.exists() and (pd.Timestamp.now().timestamp() - path.stat().st_mtime) < 3600 * RAW_MAX_AGE_HOURS:
+            continue
+        r = requests.get(f"{API}/events/{e['id']}/odds", params={"apiKey": key, "regions": "uk", "markets": "h2h,totals", "oddsFormat": "decimal"}, timeout=30)
+        r.raise_for_status()
+        path.write_text(json.dumps(r.json()), encoding="utf-8")
+    print(f"  match odds: {len(events)} fixtures for GW{gw} in {out}")
+
+
+def market_team_goals(gw, start=None, cutoff=None):
+    """{(home, away) in FPL names: (home lambda, away lambda, bookmakers)} from cached match odds."""
+    from odds_features import fit_lambdas
+    out = {}
+    for path in sorted((MATCH_DIR / f"gw{gw:02d}").glob("*.json")):
+        d = json.loads(path.read_text(encoding="utf-8"))
+        if start and cutoff and not (start <= d.get("commence_time", start) < cutoff):
+            continue
+        home, away = d["home_team"], d["away_team"]
+        h2h = {home: [], away: [], "Draw": []}
+        over, under = [], []
+        for b in d.get("bookmakers", []):
+            for m in b["markets"]:
+                if m["key"] == "h2h":
+                    for o in m["outcomes"]:
+                        if o["name"] in h2h:
+                            h2h[o["name"]].append(o["price"])
+                elif m["key"] == "totals":
+                    for o in m["outcomes"]:
+                        if o.get("point") == 2.5:
+                            (over if o["name"] == "Over" else under).append(o["price"])
+        if not all(h2h.values()) or not over or not under:
+            continue
+        inv = np.array([1 / median(h2h[home]), 1 / median(h2h["Draw"]), 1 / median(h2h[away])])
+        ph, pd_, pa = inv / inv.sum()
+        o, u = 1 / median(over), 1 / median(under)
+        lh, la = fit_lambdas(ph, pd_, pa, o / (o + u))
+        if np.isnan(lh):
+            continue
+        out[(TEAM_MAP.get(home, home), TEAM_MAP.get(away, away))] = (lh, la, len(h2h[home]))
     return out
 
 
@@ -179,6 +233,15 @@ def build_snapshot(gw, raw_dir, session, start=None, cutoff=None):
         for f in json.load(open(MATCH_PREDICTIONS_FILE))["fixtures"]:
             if f.get("event") == gw:
                 team_xg[(f["home"], f["away"])] = (f["xg_home"], f["xg_away"])
+    # The bookmakers' own expected goals, from match odds, replace the match model's where available:
+    # they are both the scale for the scorer prices and the source of the clean-sheet chance.
+    market_goals = market_team_goals(gw, start, cutoff)
+    for key, (lh, la, _) in market_goals.items():
+        team_xg[key] = (lh, la)
+    cs_by_team = {}
+    for (home, away), (lh, la) in team_xg.items():
+        cs_by_team[home] = (float(np.exp(-la)), away, True)
+        cs_by_team[away] = (float(np.exp(-lh)), home, False)
 
     # Bookmakers price every squad member, and forty 16/1 fringe prices add up to more than a
     # starter's worth of goals. Scaling the raw lambdas to the team's expected goals without
@@ -215,7 +278,11 @@ def build_snapshot(gw, raw_dir, session, start=None, cutoff=None):
             pos = POSITION_MAP[e["element_type"]]
             xg = float(lam.get(pid, 0.0) * k_goal)
             xa = float(lam_a.get(pid, 0.0) * k_assist) if pid in lam_a.index else 0.0
+            p_cs = cs_by_team.get(team, (np.nan,))[0]
+            attack = GOAL_POINTS[pos] * xg + 3 * xa
             out.append({
+                "p_cs_team": round(p_cs, 3) if p_cs == p_cs else np.nan,
+                "xpts_market": round(attack + CS_POINTS[pos] * (p_cs if p_cs == p_cs else 0) * weights.get(pid, 0.5), 3),
                 "event": gw, "id": pid, "web_name": e["web_name"], "team_name": team, "position": pos,
                 "opponent_name": g["opponent_name"].iloc[0], "was_home": bool(g["was_home"].iloc[0]),
                 "p_goal_raw": round(float(goal["p"].get(pid, np.nan)), 4) if pid in goal.index else np.nan,
@@ -227,6 +294,18 @@ def build_snapshot(gw, raw_dir, session, start=None, cutoff=None):
                 "books": int(goal["books"].get(pid, 0)) if pid in goal.index else 0,
                 "team_goals_target": round(goals_target, 2), "margin_scale_goal": round(k_goal, 3),
             })
+    # Keepers and defenders the scorer markets never price still have a clean-sheet value.
+    priced = {r["id"] for r in out}
+    for e in elements:
+        pos = POSITION_MAP.get(e["element_type"])
+        team = teams[e["team"]]
+        if e["id"] in priced or pos not in ("GK", "DEF") or team not in cs_by_team or weights.get(e["id"], 0) < 0.5:
+            continue
+        p_cs, opp, home = cs_by_team[team]
+        out.append({"p_cs_team": round(p_cs, 3), "xpts_market": round(CS_POINTS[pos] * p_cs * weights.get(e["id"], 0.5), 3),
+                    "event": gw, "id": e["id"], "web_name": e["web_name"], "team_name": team, "position": pos, "opponent_name": opp,
+                    "was_home": home, "p_goal_raw": np.nan, "xg_market": 0.0, "p_goal": 0.0, "p_assist_raw": np.nan, "xa_market": 0.0,
+                    "xsot_market": np.nan, "xpts_attack_market": 0.0, "books": 0, "team_goals_target": np.nan, "margin_scale_goal": np.nan})
     snap = pd.DataFrame(out).sort_values(["books", "xpts_attack_market"], ascending=False).drop_duplicates("id")
     snap = snap.sort_values(["event", "xpts_attack_market"], ascending=[True, False])
     return snap
@@ -236,14 +315,15 @@ def snapshot_path(gw):
     return PREDICTION_HISTORY_DIR / f"odds_gw{gw:02d}.csv"
 
 
-MARKET_COLUMNS = ["p_goal_market", "xg_market", "xa_market", "xpts_attack_market"]
+MARKET_COLUMNS = ["p_goal_market", "xg_market", "xa_market", "xpts_attack_market", "p_cs_market", "xpts_market"]
 
 
 def attach(gw, snap):
     """Write the market columns onto this gameweek's rows in fpl_ml_predictions.csv and the archived
     prediction snapshot, so the dashboard, the team tool and the live scorecard all see them. Rows
     for other weeks (and unpriced players) get NaN; nothing downstream requires the columns."""
-    cols = snap[["id", "p_goal", "xg_market", "xa_market", "xpts_attack_market"]].rename(columns={"p_goal": "p_goal_market"}).drop_duplicates("id")
+    cols = snap[["id", "p_goal", "xg_market", "xa_market", "xpts_attack_market", "p_cs_team", "xpts_market"]].rename(
+        columns={"p_goal": "p_goal_market", "p_cs_team": "p_cs_market"}).drop_duplicates("id")
     for path, compression in ((Path("fpl_ml_predictions.csv"), None), (PREDICTION_HISTORY_DIR / f"gw{gw:02d}.csv.gz", "gzip")):
         if not path.exists():
             continue
@@ -267,6 +347,7 @@ def main():
             print("ODDS_API_KEY not set -- skipping the fetch" + (", processing cached files" if raw_dir.exists() else "; nothing to do"))
         else:
             fetch_raw(gw, start, cutoff, key)
+            fetch_match_odds(gw, start, cutoff, key)
     if not raw_dir.exists() or not any(raw_dir.glob("*.json")):
         print(f"No raw player odds for GW{gw}; nothing written.")
         return
@@ -275,8 +356,10 @@ def main():
     snap.to_csv(snapshot_path(gw), index=False)
     print(f"GW{gw}: {len(snap)} players priced from {snap['books'].max()} bookmakers; saved {snapshot_path(gw)}")
     attach(gw, snap)
-    top = snap.head(12)[["web_name", "team_name", "position", "opponent_name", "p_goal", "xg_market", "xa_market", "xpts_attack_market", "books"]]
+    top = snap.sort_values("xpts_market", ascending=False).head(12)[["web_name", "team_name", "position", "opponent_name", "p_goal", "p_cs_team", "xpts_market", "books"]]
     print(top.to_string(index=False))
+    cs = snap.drop_duplicates("team_name").sort_values("p_cs_team", ascending=False)[["team_name", "opponent_name", "p_cs_team"]]
+    print("Clean-sheet chance by team (bookmakers): " + ", ".join(f"{r.team_name} {r.p_cs_team:.0%}" for r in cs.itertuples() if r.p_cs_team == r.p_cs_team))
 
 
 if __name__ == "__main__":
