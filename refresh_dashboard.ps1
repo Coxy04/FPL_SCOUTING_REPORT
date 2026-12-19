@@ -15,7 +15,10 @@ $TUNE_EVERY_DAYS = 28
 # Regression tests first (tests/test_core.py, no network): a broken change stops the run here,
 # before anything is retrained, rewritten or published.
 Write-Host "Running regression tests..." -ForegroundColor Cyan
-& ".\fpl_env\Scripts\python.exe" -W ignore -m unittest discover -s tests
+# unittest reports on stderr even when every test passes, and Windows PowerShell 5.1 turns any
+# stderr line into a terminating error under $ErrorActionPreference = "Stop" (same trap as git push).
+# Run it through cmd so the redirect happens outside PowerShell; the exit code is the real signal.
+cmd /c ".\fpl_env\Scripts\python.exe -W ignore -m unittest discover -s tests 2>&1"
 if ($LASTEXITCODE -ne 0) { throw "tests failed -- nothing refreshed" }
 
 Write-Host "`nBacktesting current accuracy..." -ForegroundColor Cyan
