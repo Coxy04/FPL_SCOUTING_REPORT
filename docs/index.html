@@ -319,8 +319,8 @@ document.getElementById("gwtag").textContent = `GW${gw}`;
   // Price timing from compute_price_pressure (top/bottom decile of this week's net transfers: 12-16% rise
   // / 15-26% fall at the next price change, almost never the wrong way). Timing only, never the reason.
   const priceNote = (p, side) => { const d = p && p.price_pressure && p.price_pressure.direction;
-    if (side === "in" && d === "rising") return ' <span class="pill good" title="In the top tenth of this week's net transfers: usually rises at the next price change">buy before rise</span>';
-    if (side === "out" && d === "falling") return ' <span class="pill bad" title="In the bottom tenth of this week's net transfers: usually falls at the next price change">sell before fall</span>';
+    if (side === "in" && d === "rising") return ' <span class="pill good" title="In the top tenth of this week&rsquo;s net transfers: usually rises at the next price change">buy before rise</span>';
+    if (side === "out" && d === "falling") return ' <span class="pill bad" title="In the bottom tenth of this week&rsquo;s net transfers: usually falls at the next price change">sell before fall</span>';
     if (side === "in" && d === "falling") return ' <span class="pill" title="Likely to fall: no rush to buy">may get cheaper</span>';
     return ""; };
   const movesHtml = (outs, ins) => outs.map((o, i) => { const n = ins[i] || {}; const ro = nextRow(o.id) || o, ri = nextRow(n.id) || n;
