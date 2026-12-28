@@ -46,6 +46,21 @@ class VideoFacts(unittest.TestCase):
         self.assertEqual(n, 2)
         self.assertEqual([(m["out"]["name"], m["in"]["name"], m["predicted_gain"]) for m in moves], [("2", "4", 5.0), ("1", "3", 4.0)])
 
+    def test_launch_episode_starts_the_scoreboard_at_zero(self):
+        facts = json.loads((DATA / "gw18_launch_facts.json").read_text(encoding="utf-8"))
+        script = json.loads((DATA / "gw18_launch_script.json").read_text(encoding="utf-8"))
+        self.assertEqual(facts["episode"], "launch")
+        self.assertNotIn("running_total", facts)
+        self.assertNotIn("last_week", facts)
+        self.assertEqual(checks.check(script, facts, set()), [])
+        script["sections"][0]["beats"][0]["visual"] = "running_total_chart"
+        self.assertIn("no data for the visual", " ".join(checks.check(script, facts, set())))
+
+    def test_only_weeks_from_the_start_count(self):
+        history = [{"event": n, "predicted_total": 60, "actual_total": 50 + n, "game_average": 50} for n in (17, 18, 19)]
+        weeks = [w for w in vf.tracked_weeks(history, {}) if w["gw"] >= 18]
+        self.assertEqual(vf.totals(weeks)["model_actual"], 68 + 69)
+
     def test_good_script_passes(self):
         self.assertEqual(checks.check(self.script, self.facts, set()), [])
 

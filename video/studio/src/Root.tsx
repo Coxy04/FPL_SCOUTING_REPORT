@@ -4,7 +4,7 @@ import {Backdrop, C, Camera, Captions, fmt, useLayout} from './kit';
 import {SCENES} from './scenes';
 
 type Beat = {visual: string; player: string; on_screen: string; audio: string; frames: number; words: [string, number, number][]};
-type Props = {facts: any; cards: Record<string, any>; beats: Beat[]; thumb?: {predicted: number; actual: number; name: string; text: string}};
+type Props = {facts: any; cards: Record<string, any>; beats: Beat[]; thumb?: {predicted: number; actual: number | string; name: string; text: string}};
 export const FPS = 30;
 
 const Frame: React.FC<{facts: any; total: number}> = ({facts, total}) => {
@@ -50,12 +50,13 @@ const Video: React.FC<Props> = ({facts, cards, beats}) => {
 // Thumbnail: a number clash readable at phone size. No badges or photos, which the Premier League owns.
 const Thumb: React.FC<Props & {words: boolean}> = ({thumb, words}) => {
   if (!thumb) return null;
+  const waiting = typeof thumb.actual === 'string';    // no result yet, so neither good nor bad
   const up = thumb.actual >= thumb.predicted;
   const name = thumb.name.replace(/^[A-Z]\.\s?/, '');
   const said = fmt(thumb.predicted);
   return (
     <AbsoluteFill style={{background: C.bg, color: C.ink, fontFamily: 'Display', overflow: 'hidden'}}>
-      <AbsoluteFill style={{background: up ? '#12824f' : '#b3271b', clipPath: 'polygon(47% 0, 100% 0, 100% 100%, 35% 100%)'}} />
+      <AbsoluteFill style={{background: waiting ? '#5b4fc7' : up ? '#12824f' : '#b3271b', clipPath: 'polygon(47% 0, 100% 0, 100% 100%, 35% 100%)'}} />
       <div style={{position: 'absolute', left: 40, top: 40, fontWeight: 900, fontSize: 60, color: C.ink2}}>MODEL</div>
       <div style={{position: 'absolute', right: 44, top: 40, fontWeight: 900, fontSize: 60}}>REALITY</div>
       <div style={{position: 'absolute', left: 36, top: words ? 130 : 160, fontWeight: 900, fontSize: said.length > 1 ? (words ? 230 : 260) : words ? 340 : 400, letterSpacing: '-0.05em', lineHeight: 1, color: C.ink2}}>{said}</div>

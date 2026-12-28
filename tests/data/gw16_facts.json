@@ -1,4 +1,6 @@
 {
+ "episode": "weekly",
+ "series_starts_at_gameweek": 2,
  "gameweek": 16,
  "last_gameweek": 15,
  "deadline": "Saturday 19 December, 11:00 UK time",
@@ -238,101 +240,6 @@
   }
  },
  "how_the_model_team_works": "The model picks a fresh squad within the 100 million budget every gameweek, with no transfer limits and no automatic substitutions.",
- "running_total": {
-  "weeks": [
-   {
-    "gw": 2,
-    "predicted": 70.4,
-    "actual": 119,
-    "average": 81
-   },
-   {
-    "gw": 3,
-    "predicted": 69.4,
-    "actual": 52,
-    "average": 51
-   },
-   {
-    "gw": 4,
-    "predicted": 62.4,
-    "actual": 53,
-    "average": 69
-   },
-   {
-    "gw": 5,
-    "predicted": 66.2,
-    "actual": 53,
-    "average": 48
-   },
-   {
-    "gw": 7,
-    "predicted": 77.9,
-    "actual": 52,
-    "average": 59
-   },
-   {
-    "gw": 8,
-    "predicted": 68.2,
-    "actual": 26,
-    "average": 45
-   },
-   {
-    "gw": 9,
-    "predicted": 66.9,
-    "actual": 69,
-    "average": 47
-   },
-   {
-    "gw": 10,
-    "predicted": 65.8,
-    "actual": 44,
-    "average": 55
-   },
-   {
-    "gw": 11,
-    "predicted": 68.0,
-    "actual": 48,
-    "average": 35
-   },
-   {
-    "gw": 12,
-    "predicted": 62.5,
-    "actual": 51,
-    "average": 46
-   },
-   {
-    "gw": 13,
-    "predicted": 72.3,
-    "actual": 62,
-    "average": 43
-   },
-   {
-    "gw": 15,
-    "predicted": 63.1,
-    "actual": 62,
-    "average": 55
-   }
-  ],
-  "weeks_counted": 12,
-  "from_gameweek": 2,
-  "not_tracked": [
-   6,
-   14
-  ],
-  "model_predicted": 813.1,
-  "model_actual": 691,
-  "model_shortfall": -122.1,
-  "game_average": 634,
-  "model_vs_average": 57,
-  "weeks_model_beat_average": 8
- },
- "captain_record": {
-  "weeks": 12,
-  "model_top_pick_points": 46,
-  "most_owned_player_points": 77,
-  "best_possible_points": 198,
-  "note": "points before doubling"
- },
  "captain": {
   "pick": {
    "name": "Gabriel",
@@ -884,5 +791,102 @@
    }
   ]
  },
- "my_views": null
+ "my_views": null,
+ "adjustments": null,
+ "running_total": {
+  "weeks": [
+   {
+    "gw": 2,
+    "predicted": 70.4,
+    "actual": 119,
+    "average": 81
+   },
+   {
+    "gw": 3,
+    "predicted": 69.4,
+    "actual": 52,
+    "average": 51
+   },
+   {
+    "gw": 4,
+    "predicted": 62.4,
+    "actual": 53,
+    "average": 69
+   },
+   {
+    "gw": 5,
+    "predicted": 66.2,
+    "actual": 53,
+    "average": 48
+   },
+   {
+    "gw": 7,
+    "predicted": 77.9,
+    "actual": 52,
+    "average": 59
+   },
+   {
+    "gw": 8,
+    "predicted": 68.2,
+    "actual": 26,
+    "average": 45
+   },
+   {
+    "gw": 9,
+    "predicted": 66.9,
+    "actual": 69,
+    "average": 47
+   },
+   {
+    "gw": 10,
+    "predicted": 65.8,
+    "actual": 44,
+    "average": 55
+   },
+   {
+    "gw": 11,
+    "predicted": 68.0,
+    "actual": 48,
+    "average": 35
+   },
+   {
+    "gw": 12,
+    "predicted": 62.5,
+    "actual": 51,
+    "average": 46
+   },
+   {
+    "gw": 13,
+    "predicted": 72.3,
+    "actual": 62,
+    "average": 43
+   },
+   {
+    "gw": 15,
+    "predicted": 63.1,
+    "actual": 62,
+    "average": 55
+   }
+  ],
+  "weeks_counted": 12,
+  "from_gameweek": 2,
+  "to_gameweek": 15,
+  "model_predicted": 813.1,
+  "model_actual": 691,
+  "actual_minus_predicted": -122.1,
+  "game_average": 634,
+  "model_vs_average": 57,
+  "weeks_model_beat_average": 8,
+  "not_tracked": [
+   6,
+   14
+  ]
+ },
+ "captain_record": {
+  "weeks": 12,
+  "model_top_pick_points": 46,
+  "most_owned_player_points": 77,
+  "best_possible_points": 198,
+  "note": "points before doubling"
+ }
 }

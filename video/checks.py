@@ -3,7 +3,13 @@ import re
 
 from video.facts import known_players
 
-SECTIONS = ["hook", "scorecard", "miss", "captain", "transfers", "differential", "doubts", "outro"]
+SECTIONS = {
+    "launch": ["hook", "made", "how", "testing", "team", "captain", "differential", "journey", "outro"],
+    "weekly": ["hook", "scorecard", "lesson", "adjustments", "captain", "transfers", "differential", "outro"],
+}
+LAUNCH_ONLY = {"build_steps", "numbers", "signals", "experiments"}
+NEEDS = {"result": "last_week", "last_week_chart": "last_week", "running_total_chart": "running_total", "transfer": "transfers",
+         "captain_record": "captain_record"}
 WORDS_MIN, WORDS_MAX = 930, 1300      # 6-8 minutes at about 155-160 words a minute
 BEAT_MAX = 42                         # one picture for more than about 16 seconds is dead air
 SHORT_MIN, SHORT_MAX = 55, 85         # about 30 seconds
@@ -50,8 +56,9 @@ def spoken(script):
 def check(script, facts, source_urls):
     problems = []
     ids = [s["id"] for s in script["sections"]]
-    if ids != SECTIONS:
-        problems.append(f"sections must be exactly {SECTIONS}, got {ids}")
+    wanted = SECTIONS[facts["episode"]]
+    if ids != wanted:
+        problems.append(f"sections must be exactly {wanted}, got {ids}")
     total = sum(words(b["narration"]) for s, b in spoken(script) if s != "short")
     if not WORDS_MIN <= total <= WORDS_MAX:
         problems.append(f"main narration is {total} words; it must be {WORDS_MIN}-{WORDS_MAX}")
@@ -83,8 +90,10 @@ def check(script, facts, source_urls):
             problems.append(f"{where}: write numbers as digits, not '{w}': '{text[:90]}'")
 
     players = known_players(facts)
-    last_week = {p["name"] for p in facts["last_week"]["players"]}
+    last_week = {p["name"] for p in facts.get("last_week", {}).get("players", [])}
     for where, b in spoken(script):
+        if (b["visual"] in LAUNCH_ONLY and facts["episode"] != "launch") or (b["visual"] in NEEDS and NEEDS[b["visual"]] not in facts):
+            problems.append(f"{where}: there is no data for the visual '{b['visual']}' in this episode")
         if b["visual"] == "player" and b["player"] not in players:
             problems.append(f"{where}: no next-gameweek data for player visual '{b['player']}'")
         if b["visual"] == "captain_chart" and b["player"] and b["player"] not in {p["name"] for p in facts["captain"]["top_5"]}:

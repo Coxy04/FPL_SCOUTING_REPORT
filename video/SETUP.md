@@ -41,6 +41,12 @@ To stop everything: set `AUTO_PUBLISH` to `false`.
 `ODDS_API_KEY` is optional. Add it as a secret to keep the bookmaker odds you use locally.
 
 ## Each week
+When the model changes, add an entry to `adjustments.md`: what changed, why, how it was tested, what to expect. The video
+walks viewers through it. No entry means the video says nothing changed this week.
+
+The public scoreboard starts at `SERIES_START` in `facts.py` (GW18). The first video made from there is the "how we built it"
+launch; its material is `build_story.json`.
+
 Add a few lines under `## GW<n>` in `my_views.md`. It is optional, but it is what makes the video yours (your opinion of the model's picks, not your own team), and it is the best
 protection against YouTube's rule on mass-produced content.
 
@@ -54,5 +60,5 @@ or that gameweek is already published. GitHub emails you when a run fails.
 ## Try it locally
     pip install -r requirements-video.txt
     npm ci --prefix video/studio
-    python -m video.make --facts tests/data/gw16_facts.json --script tests/data/gw16_script.json
+    python -m video.make --facts tests/data/gw18_launch_facts.json --script tests/data/gw18_launch_script.json
     npm run studio --prefix video/studio     # live preview for trying animation ideas

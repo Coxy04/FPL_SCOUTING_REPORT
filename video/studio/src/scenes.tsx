@@ -99,7 +99,7 @@ const LastWeek: React.FC<SceneProps> = ({facts, total}) => {
 };
 
 const RunningTotal: React.FC<SceneProps> = ({facts, total}) => {
-  const {u, tall, width} = useLayout();
+  const {u, tall} = useLayout();
   const weeks = facts.running_total.weeks;
   const t = useSpan(total, 0.05, 0.72);
   const W = 1000, H = tall ? 900 : 365;
@@ -281,7 +281,119 @@ const ModelTeam: React.FC<SceneProps> = ({facts, total}) => {
   );
 };
 
+// ---- Video 1: how it was built ----
+const useStagger = (i: number, total: number, spread = 0.09) => usePop(6 + Math.round(i * total * spread), 14);
+
+const Rise: React.FC<{i: number; total: number; spread?: number; style?: React.CSSProperties; children: React.ReactNode}> = ({i, total, spread, style, children}) => {
+  const t = useStagger(i, total, spread);
+  const {u} = useLayout();
+  return <div style={{...style, opacity: Math.min(1, t * 2) * ((style?.opacity as number) ?? 1), transform: `translateY(${(1 - t) * 70 * u}px) ${style?.transform ?? ''}`}}>{children}</div>;
+};
+
+const STEP_LINES: Record<string, string> = {Data: 'every match, last season and this', Signals: 'what matters for each player', Forecast: 'one model per position', Squad: 'best 15 for £100m'};
+const BuildSteps: React.FC<SceneProps> = ({facts, player, total}) => {
+  const {u, tall} = useLayout();
+  const frame = useCurrentFrame();
+  const steps = facts.how_we_built_it.steps;
+  const lit = usePop(Math.round(total * (player ? 0.12 : 0.6)), 14);
+  return (
+    <Page title="How the model works" gap={60}>
+      <div style={{display: 'flex', flexDirection: tall ? 'column' : 'row', gap: 34 * u, alignItems: 'stretch'}}>
+        {steps.map((s: Any, i: number) => {
+          const on = s.name === player;
+          return (
+            <Rise key={s.name} i={player ? i * 0.15 : i} total={total} spread={0.12} style={{flex: 1, position: 'relative', background: on ? C.model : C.panel, borderRadius: 30 * u, padding: `${44 * u}px ${36 * u}px`, border: `${3 * u}px solid ${on ? C.good : C.line}`, opacity: player && !on ? 1 - 0.55 * lit : 1, transform: on ? `scale(${1 + 0.05 * lit})` : ''}}>
+              <div style={{font: `900 ${96 * u}px Display`, color: on ? C.ink : C.good, lineHeight: 1}}>{i + 1}</div>
+              <div style={{font: `900 ${62 * u}px Display`, marginTop: 18 * u}}>{s.name}</div>
+              <div style={{font: `500 ${32 * u}px Body`, color: on ? C.ink : C.ink2, marginTop: 14 * u, lineHeight: 1.3}}>{STEP_LINES[s.name]}</div>
+            </Rise>
+          );
+        })}
+      </div>
+      <div style={{position: 'relative', overflow: 'hidden', height: 8 * u, background: C.panel2, borderRadius: 9}}>
+        <div style={{position: 'absolute', height: '100%', width: '16%', left: `${(frame * 0.9) % 118 - 17}%`, background: C.good, borderRadius: 9}} />
+      </div>
+    </Page>
+  );
+};
+
+const Numbers: React.FC<SceneProps> = ({facts, total}) => {
+  const {u, tall} = useLayout();
+  const b = facts.how_we_built_it;
+  const tiles = [[b.past_performances_learned_from, 'past performances to learn from'], [b.signals_per_player, 'signals for every player'], [b.players_forecast, 'players forecast'], [b.gameweeks_ahead, 'gameweeks ahead']] as [number, string][];
+  const frame = useCurrentFrame();
+  return (
+    <Page>
+      <div style={{display: 'grid', gridTemplateColumns: '1fr 1fr', gap: (tall ? 50 : 44) * u}}>
+        {tiles.map(([n, label], i) => {
+          const start = 6 + i * total * 0.18;
+          const t = interpolate(frame, [start, start + 30], [0, 1], {...clamp, easing: Easing.out(Easing.cubic)});
+          return (
+            <Rise key={label} i={i} total={total} spread={0.18} style={{background: C.panel, borderRadius: 30 * u, padding: `${36 * u}px ${44 * u}px`, borderLeft: `${10 * u}px solid ${C.model}`}}>
+              <div style={{font: `900 ${(tall ? 110 : 150) * u}px Display`, lineHeight: 1, letterSpacing: '-0.04em', fontVariantNumeric: 'tabular-nums'}}>{Math.round(n * t).toLocaleString('en-GB')}</div>
+              <div style={{font: `500 ${36 * u}px Body`, color: C.ink2, marginTop: 12 * u}}>{label}</div>
+            </Rise>
+          );
+        })}
+      </div>
+    </Page>
+  );
+};
+
+const Signals: React.FC<SceneProps> = ({facts, total}) => {
+  const {u, tall} = useLayout();
+  return (
+    <Page title="What it looks at for every player" gap={40}>
+      <div style={{display: 'grid', gridTemplateColumns: tall ? '1fr 1fr' : 'repeat(4, 1fr)', gap: 28 * u}}>
+        {facts.how_we_built_it.signal_groups.map((g: Any, i: number) => (
+          <Rise key={g.name} i={i} total={total} spread={0.085} style={{background: C.panel, borderRadius: 24 * u, padding: `${38 * u}px ${30 * u}px`, borderTop: `${8 * u}px solid ${C.model}`, minHeight: 220 * u}}>
+            <div style={{font: `900 ${50 * u}px Display`}}>{g.name}</div>
+            <div style={{font: `500 ${30 * u}px Body`, color: C.ink2, marginTop: 14 * u, lineHeight: 1.35}}>{g.examples}</div>
+          </Rise>
+        ))}
+      </div>
+    </Page>
+  );
+};
+
+const Experiments: React.FC<SceneProps> = ({facts, player, total}) => {
+  const {u, tall} = useLayout();
+  const all = facts.how_we_built_it.experiments;
+  const column = (kept: boolean, offset: number) => (
+    <div style={{flex: 1}}>
+      <Rise i={offset} total={total} style={{font: `900 ${54 * u}px Display`, color: kept ? C.good : C.bad, marginBottom: 26 * u}}>{kept ? '✓ Kept' : '✕ Dropped'}</Rise>
+      {all.filter((e: Any) => e.kept === kept).map((e: Any, i: number) => (
+        <Rise key={e.idea} i={offset + i + 1} total={total} style={{background: C.panel, borderRadius: 20 * u, padding: `${30 * u}px ${34 * u}px`, marginBottom: 20 * u, font: `700 ${42 * u}px Display`, borderLeft: `${8 * u}px solid ${kept ? C.good : C.bad}`}}>{e.idea}</Rise>
+      ))}
+    </div>
+  );
+  return <Page title="Every idea has to pass a test"><div style={{display: 'flex', flexDirection: tall ? 'column' : 'row', gap: 60 * u}}>{column(true, 0)}{column(false, 4)}</div></Page>;
+};
+
+const Scoreboard: React.FC<SceneProps> = ({facts, total}) => {
+  const {u, tall} = useLayout();
+  const frame = useCurrentFrame();
+  const a = usePop(6), b = usePop(Math.round(total * 0.35), 12);
+  const box: React.CSSProperties = {flex: 1, borderRadius: 36 * u, padding: `${50 * u}px 0`, textAlign: 'center'};
+  const big: React.CSSProperties = {font: `900 ${(tall ? 230 : 280) * u}px Display`, lineHeight: 1, letterSpacing: '-0.05em'};
+  return (
+    <Page title={`Gameweek ${facts.gameweek}: the model's team`} gap={50}>
+      <div style={{display: 'flex', flexDirection: tall ? 'column' : 'row', gap: 50 * u}}>
+        <div style={{...box, background: C.panel, border: `${5 * u}px solid ${C.ink2}`, opacity: a, transform: `scale(${0.85 + 0.15 * a})`}}>
+          <div style={{font: `900 ${50 * u}px Display`, color: C.ink2}}>PREDICTED</div>
+          <div style={big}><Count to={facts.model_team.predicted_total} dp={1} delay={8} frames={36} /></div>
+        </div>
+        <div style={{...box, background: C.panel, border: `${5 * u}px dashed ${C.good}`, opacity: b, transform: `scale(${0.85 + 0.15 * b})`}}>
+          <div style={{font: `900 ${50 * u}px Display`, color: C.good}}>ACTUAL</div>
+          <div style={{...big, color: C.good, opacity: 0.65 + 0.35 * Math.sin(frame / 9)}}>?</div>
+        </div>
+      </div>
+    </Page>
+  );
+};
+
 export const SCENES: Record<string, React.FC<SceneProps>> = {
   headline: Headline, result: Result, last_week_chart: LastWeek, running_total_chart: RunningTotal, captain_chart: CaptainChart,
   captain_record: CaptainRecord, player: Player, transfer: Transfer, model_team: ModelTeam,
+  build_steps: BuildSteps, numbers: Numbers, signals: Signals, experiments: Experiments, scoreboard: Scoreboard,
 };

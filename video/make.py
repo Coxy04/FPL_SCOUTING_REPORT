@@ -49,7 +49,7 @@ def tags(facts, script):
     gw = facts["gameweek"]
     said = " ".join(b["narration"] for _, b in checks.spoken(script))
     surname = lambda n: re.sub(r"^([A-Z]\.)+\s?", "", n)    # the data says "N.Jackson"; people search "Jackson"
-    everyone = [p["name"] for p in facts["last_week"]["players"]] + list(vf.known_players(facts))
+    everyone = [p["name"] for p in facts.get("last_week", {}).get("players", [])] + list(vf.known_players(facts))
     names = [n for n in dict.fromkeys(map(surname, everyone)) if re.search(rf"\b{re.escape(n)}\b", said)][:9]
     plain = lambda s: unicodedata.normalize("NFKD", s.replace("ß", "ss").replace("ø", "o")).encode("ascii", "ignore").decode()
     wanted = [f"fpl gw{gw}", f"fpl gameweek {gw}", "fpl", "fantasy premier league", "fpl captain", "fpl tips", "fpl model",
@@ -72,15 +72,18 @@ def describe(facts, script, chapters):
             + f"\n\n#FPL #GW{facts['gameweek']} #FantasyPremierLeague")
 
 
-CHAPTERS = {"hook": "Last week's shock", "scorecard": "Model vs reality", "miss": "The biggest miss", "captain": "Captain",
-            "transfers": "What the model changed", "differential": "Differential", "doubts": "Where the model could be wrong", "outro": "Before the deadline"}
+CHAPTERS = {"hook": "Model vs reality", "made": "What we made", "how": "How it works", "testing": "How testing went", "team": "Its first team",
+            "captain": "Captain", "differential": "Differential", "journey": "How this series works", "outro": "Before the deadline",
+            "scorecard": "Predicted vs actual", "lesson": "What we learned", "adjustments": "What we changed", "transfers": "What the model changed"}
+FIRST_CHAPTER = {"launch": "We built an FPL model", "weekly": "Last week"}
 
 
 def save_documents(facts, script):
     """The written pack: script, titles, thumbnail idea, chart data and the Short."""
     rows = [["chart", "label", "predicted", "actual", "average"]]
-    rows += [["last gameweek", p["name"], p["predicted"], p["actual"], ""] for p in facts["last_week"]["players"]]
-    rows += [["season", f"GW{w['gw']}", w["predicted"], w["actual"], w["average"]] for w in facts["running_total"]["weeks"]]
+    rows += [["last gameweek", p["name"], p["predicted"], p["actual"], ""] for p in facts.get("last_week", {}).get("players", [])]
+    rows += [["season", f"GW{w['gw']}", w["predicted"], w["actual"], w["average"]] for w in facts.get("running_total", {}).get("weeks", [])]
+    rows += [["next team" + (" (captain)" if p["captain"] else ""), p["name"], p["predicted"], "", ""] for p in facts["model_team"]["squad"] if p["starter"]]
     rows += [["captain options", p["name"], p["predicted"], "", ""] for p in facts["captain"]["top_5"]]
     with open(OUT / "chart_data.csv", "w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows(rows)
@@ -100,7 +103,7 @@ def preflight(facts, key):
         problems.append("the voice (requirements-voice.txt) is not installed")
     if datetime.fromisoformat(facts["deadline_iso"].replace("Z", "+00:00")) < datetime.now(timezone.utc) + timedelta(hours=1):
         problems.append(f"the dashboard data is for GW{facts['gameweek']}, whose deadline has passed or is under an hour away")
-    if facts["last_gameweek"] != facts["gameweek"] - 1:
+    if facts["episode"] == "weekly" and facts["last_gameweek"] != facts["gameweek"] - 1:
         problems.append(f"last scored gameweek is GW{facts['last_gameweek']}, expected GW{facts['gameweek'] - 1}")
     if gate.ledger().get(key, {}).get("video_id"):
         problems.append(f"{key} is already published")
@@ -150,11 +153,15 @@ def main():
     if not voice.has_real_voice():
         print("DRAFT: the voice (requirements-voice.txt) is not installed, so this draft is silent with captions. It can never be published.")
 
-    # The thumbnail shows whichever result the hook is about.
+    # The thumbnail shows whichever result the hook is about; before there is one, the prediction against a question mark.
     hook = script["sections"][0]["beats"]
-    star = next((p for b in hook for p in facts["last_week"]["players"] if b["visual"] == "result" and p["name"] == b["player"]), facts["last_week"]["biggest_miss"])
-    base = {"facts": facts, "cards": vf.known_players(facts), "beats": [],
-            "thumb": {"predicted": star["predicted"], "actual": star["actual"], "name": star["name"], "text": script["thumbnail_text"]}}
+    if facts["episode"] == "launch":
+        thumb = {"predicted": round(facts["model_team"]["predicted_total"]), "actual": "?", "name": "Its first team"}
+    else:
+        week = facts["last_week"]
+        star = next((p for b in hook for p in week["players"] if b["visual"] == "result" and p["name"] == b["player"]), week["biggest_hit"])
+        thumb = {k: star[k] for k in ("predicted", "actual", "name")}
+    base = {"facts": facts, "cards": vf.known_players(facts), "beats": [], "thumb": {**thumb, "text": script["thumbnail_text"]}}
     if args.only in (None, "thumbs"):
         remotion("still", "ThumbNumbers", OUT / "thumbnail_a.png", {**base, "words": False})
         remotion("still", "ThumbWords", OUT / "thumbnail_b.png", {**base, "words": True})
@@ -164,7 +171,7 @@ def main():
         beats, at, seen = narrate([b for _, b in flat], "main"), 0, set()
         for (sid, _), b in zip(flat, beats):
             if sid not in seen:
-                chapters.append((at / FPS, CHAPTERS[sid]))
+                chapters.append((at / FPS, FIRST_CHAPTER[facts["episode"]] if sid == "hook" else CHAPTERS[sid]))
                 seen.add(sid)
             at += b["frames"]
         print(f"Main video: {at / FPS / 60:.1f} minutes, {len(beats)} beats")
@@ -192,7 +199,9 @@ def main():
     save_ledger(ledger)    # saved before the Short, so a failure there can never cause a second main upload
     pick = facts["captain"]["pick"]["name"]
     short_text = f"Full video: https://youtu.be/{video_id}\n\nNarrated by an AI voice.\n\n#FPL #GW{facts['gameweek']} #Shorts"
-    ledger[key]["short_id"], _ = upload.upload(yt, OUT / "short.mp4", f"{pick} captain? The model's answer | FPL GW{facts['gameweek']}", short_text, tags(facts, script))
+    short_title = "We built a model to play FPL" if facts["episode"] == "launch" else f"{pick} captain? The model's answer"
+    short_title += f" | FPL GW{facts['gameweek']}"
+    ledger[key]["short_id"], _ = upload.upload(yt, OUT / "short.mp4", short_title, short_text, tags(facts, script))
     save_ledger(ledger)
     print(f"Published https://youtu.be/{video_id} ({privacy})")
     if privacy != (os.environ.get("YT_PRIVACY") or "public"):

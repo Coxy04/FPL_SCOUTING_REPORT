@@ -1,0 +1,330 @@
+{
+ "sections": [
+  {
+   "id": "hook",
+   "beats": [
+    {
+     "narration": "We've taught a computer to play Fantasy Premier League. It learned from 14,560 past performances, and today it picks its first official team.",
+     "visual": "numbers",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "It says that team will score 71.8 points. From this week, we find out in public.",
+     "visual": "scoreboard",
+     "player": "",
+     "on_screen": ""
+    }
+   ]
+  },
+  {
+   "id": "made",
+   "beats": [
+    {
+     "narration": "This is Model vs Reality. We've built a points model, and you're here for the first week.",
+     "visual": "headline",
+     "player": "",
+     "on_screen": "Welcome to week 1"
+    },
+    {
+     "narration": "The idea is simple. Before every deadline, the model picks a team and predicts its score. Then the football happens, and we put the 2 numbers side by side.",
+     "visual": "scoreboard",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "Nobody edits its choices. The 11 you see here are the ones it chose, captain included.",
+     "visual": "model_team",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "So how does a computer pick a fantasy team? It takes 4 steps. Let's walk through them.",
+     "visual": "build_steps",
+     "player": "",
+     "on_screen": ""
+    }
+   ]
+  },
+  {
+   "id": "how",
+   "beats": [
+    {
+     "narration": "Step 1 is data. We feed it every player's match record from last season and this one, including the quality of the chances they had.",
+     "visual": "build_steps",
+     "player": "Data",
+     "on_screen": ""
+    },
+    {
+     "narration": "That's 9,318 performances from last season, and 5,242 from this one. The pile grows every gameweek, so it always has something new to learn from.",
+     "visual": "numbers",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "Step 2 is signals. Raw numbers don't mean much on their own, so we turn them into clues.",
+     "visual": "build_steps",
+     "player": "Signals",
+     "on_screen": ""
+    },
+    {
+     "narration": "It gets 39 of them for every player. Is he starting? Is he getting chances? Who's he playing? Does he take penalties? Is everyone suddenly buying him?",
+     "visual": "signals",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "Step 3 is the forecast. A goalkeeper and a striker earn points in completely different ways, so we trained 4 separate models, 1 for each position.",
+     "visual": "build_steps",
+     "player": "Forecast",
+     "on_screen": ""
+    },
+    {
+     "narration": "For every player you get 3 things. A points prediction, a likely range, and the chance of a big week, which we count as 8 points or more.",
+     "visual": "player",
+     "player": "Haaland",
+     "on_screen": ""
+    },
+    {
+     "narration": "The range matters as much as the prediction. That's the thin line on this chart. Football is unpredictable, so we'd rather show you how unsure the model is than pretend it isn't.",
+     "visual": "captain_chart",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "It does that for 691 players, and it looks 5 gameweeks ahead.",
+     "visual": "numbers",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "Step 4 is the squad. You can't just pick the 11 highest numbers. You've got £100 million, and no more than 3 players from any club.",
+     "visual": "build_steps",
+     "player": "Squad",
+     "on_screen": ""
+    },
+    {
+     "narration": "So an optimiser searches for the best legal squad, the best starting 11, and the captain, all in one go.",
+     "visual": "model_team",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "Now, the part we enjoy most. We've run 18 tests on what to feed it. Some ideas earned a place. Plenty of good ones didn't.",
+     "visual": "experiments",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "Take the bench. Paying a little more for substitutes who actually play was worth 149 extra points over 80 replayed gameweeks.",
+     "visual": "headline",
+     "player": "",
+     "on_screen": "149 points from a better bench"
+    },
+    {
+     "narration": "Then there's bookmakers' odds. You'd think they'd help. We tried several versions, and every one of them made the rankings slightly worse. So they're out.",
+     "visual": "experiments",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "We also wondered about spending more money on forwards, because lots of good managers do. Over 2 past seasons, it didn't beat letting the optimiser decide for itself.",
+     "visual": "experiments",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "That's the rule for this whole series. A change has to prove itself on past seasons before it goes anywhere near the team.",
+     "visual": "headline",
+     "player": "",
+     "on_screen": "Test it first. Then change it."
+    }
+   ]
+  },
+  {
+   "id": "testing",
+   "beats": [
+    {
+     "narration": "We've been testing in private since gameweek 2. Over 13 scored gameweeks, its teams got 763 points. The average manager got 702.",
+     "visual": "headline",
+     "player": "",
+     "on_screen": "Testing: 763. Average: 702."
+    },
+    {
+     "narration": "That's 61 points ahead, and it beat the average in 9 of the 13. We were still changing it as we went, so we treat that as encouraging, not proof.",
+     "visual": "headline",
+     "player": "",
+     "on_screen": "Encouraging, not proof"
+    },
+    {
+     "narration": "We also learned that it likes to aim high. It predicted 878 points over those weeks, and got 763. That's something to watch, and maybe to adjust.",
+     "visual": "headline",
+     "player": "",
+     "on_screen": "It likes to aim high"
+    },
+    {
+     "narration": "But that was practice. Today the scoreboard goes back to 0, and everything counts from here.",
+     "visual": "scoreboard",
+     "player": "",
+     "on_screen": ""
+    }
+   ]
+  },
+  {
+   "id": "team",
+   "beats": [
+    {
+     "narration": "So here it is. The model's first official team, for gameweek 18. Predicted score, 71.8 points.",
+     "visual": "model_team",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "Palmer is in midfield, away at Ipswich, predicted 6.1. The model gives him a 33% chance of 8 points or more.",
+     "visual": "player",
+     "player": "Palmer",
+     "on_screen": ""
+    },
+    {
+     "narration": "Evanilson leads the line with Haaland. 6.6 million, away at Crystal Palace, with a 35% chance of 8 points or more.",
+     "visual": "player",
+     "player": "Evanilson",
+     "on_screen": "35% chance of 8 or more"
+    },
+    {
+     "narration": "De Cuyper is the popular one. 56.2% of managers own him, he's averaging 6.8 points a game, and the model agrees with the crowd. It has him in defence, away at Spurs.",
+     "visual": "player",
+     "player": "De Cuyper",
+     "on_screen": "56.2% own him"
+    },
+    {
+     "narration": "And there's a real bargain at the back. Diop, of Ipswich, costs 3.8 million. That's part of how it affords everybody else.",
+     "visual": "player",
+     "player": "Diop",
+     "on_screen": "£3.8 million"
+    }
+   ]
+  },
+  {
+   "id": "captain",
+   "beats": [
+    {
+     "narration": "Now the big one. Captain. These are its top 5 players this week, and there's a clear leader.",
+     "visual": "captain_chart",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "It's Haaland. Predicted 8.7 points, away at Everton, a point clear of anybody else.",
+     "visual": "captain_chart",
+     "player": "Haaland",
+     "on_screen": ""
+    },
+    {
+     "narration": "He's averaging 7.4 points a game, and the model gives him a 52% chance of 8 or more. That's slightly better than a coin toss.",
+     "visual": "player",
+     "player": "Haaland",
+     "on_screen": "52% chance of 8 or more"
+    },
+    {
+     "narration": "Next best is Bruno Fernandes, on 7.6, at home to Sunderland. The model has him in the team as well, just without the armband.",
+     "visual": "player",
+     "player": "B.Fernandes",
+     "on_screen": ""
+    }
+   ]
+  },
+  {
+   "id": "differential",
+   "beats": [
+    {
+     "narration": "If you want someone your rivals probably don't have, it likes McGinn. Only 3.1% of managers own him, and he's in the model's team.",
+     "visual": "player",
+     "player": "McGinn",
+     "on_screen": "3.1% own him"
+    },
+    {
+     "narration": "He's 5.3 million, at home to Liverpool, and predicted 5 points. It's a tough fixture, so he'll be an interesting first test.",
+     "visual": "player",
+     "player": "McGinn",
+     "on_screen": ""
+    }
+   ]
+  },
+  {
+   "id": "journey",
+   "beats": [
+    {
+     "narration": "So here's how this works from now on. Every week we show you what the model chose, and what actually happened.",
+     "visual": "scoreboard",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "Then we'll show you what we learned, what we're adjusting, and why. If a test fails, you'll see that too. You'll watch it change, 1 week at a time, and you'll know the reason for every step.",
+     "visual": "experiments",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "And if you've got an idea we should test, leave it in the comments. We'll try the good ones on past seasons, and tell you what we find.",
+     "visual": "headline",
+     "player": "",
+     "on_screen": "What should we test next?"
+    }
+   ]
+  },
+  {
+   "id": "outro",
+   "beats": [
+    {
+     "narration": "The deadline is Tuesday at 18:00, UK time. Check the team news before then, because the model can't watch press conferences.",
+     "visual": "headline",
+     "player": "",
+     "on_screen": "Tuesday, 18:00"
+    },
+    {
+     "narration": "71.8 predicted. We'll be back with the actual. Subscribe, and come along for the ride.",
+     "visual": "scoreboard",
+     "player": "",
+     "on_screen": ""
+    }
+   ]
+  }
+ ],
+ "short": [
+  {
+   "narration": "We taught a computer to play Fantasy Premier League, using 14,560 past performances.",
+   "visual": "numbers",
+   "player": "",
+   "on_screen": ""
+  },
+  {
+   "narration": "This is the first official team it's picked. Nobody edited it.",
+   "visual": "model_team",
+   "player": "",
+   "on_screen": ""
+  },
+  {
+   "narration": "It's captaining Haaland, predicted 8.7 points, away at Everton.",
+   "visual": "captain_chart",
+   "player": "Haaland",
+   "on_screen": ""
+  },
+  {
+   "narration": "It says the whole team will score 71.8. Every week, we'll show you what it predicted, and what actually happened. Follow along.",
+   "visual": "scoreboard",
+   "player": "",
+   "on_screen": ""
+  }
+ ],
+ "titles": [
+  "We Built a Model to Play FPL. Here's Its First Team | FPL GW18",
+  "We Taught a Computer to Play FPL | GW18",
+  "How We Built an FPL Model, and Who It Captains | GW18"
+ ],
+ "thumbnail_text": "WEEK ONE",
+ "thumbnail_idea": "Split screen: the model's 72 on one side, a huge question mark under Reality on the other.",
+ "description": "We built a model that plays Fantasy Premier League. This is how it works, and its first official team, for gameweek 18, captained by Haaland. Every week we'll compare what it predicted with what actually happened, and show you what we adjust along the way.",
+ "team_news": []
+}

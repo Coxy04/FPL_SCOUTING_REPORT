@@ -4,13 +4,13 @@
    "id": "hook",
    "beats": [
     {
-     "narration": "My model said Jackson would score 5 points. He scored 20.",
+     "narration": "Our model said Jackson would score 5 points. He scored 20.",
      "visual": "result",
      "player": "N.Jackson",
      "on_screen": ""
     },
     {
-     "narration": "It had him in the team, and still gave the armband to Bruno Fernandes, who scored 3. That mistake runs through the whole season, and this week it's done something stranger.",
+     "narration": "It had him in the team, and still gave the armband to Bruno Fernandes, who scored 3. So what did it see, what did it miss, and who does it trust this week?",
      "visual": "result",
      "player": "B.Fernandes",
      "on_screen": ""
@@ -27,7 +27,7 @@
      "on_screen": ""
     },
     {
-     "narration": "It predicted 63.1 points. It actually got 62. If you only saw that number, you'd think I'd cracked it.",
+     "narration": "It predicted 63.1 points. It actually got 62. That's very close.",
      "visual": "headline",
      "player": "",
      "on_screen": "63.1 predicted. 62 actual."
@@ -69,13 +69,13 @@
      "on_screen": ""
     },
     {
-     "narration": "The worst week was gameweek 8. It predicted 68.2 points, and its team actually scored 26. I'd like to say something clever about that one. I can't.",
+     "narration": "The worst week was gameweek 8. It predicted 68.2 points, and its team actually scored 26. That's the week we learn most from.",
      "visual": "headline",
      "player": "",
      "on_screen": "GW8: 68.2 predicted, 26 actual"
     },
     {
-     "narration": "It isn't useless, though. The dotted line is the average manager, on 634. The model is 57 clear, and it's beaten the average in 8 of those 12 weeks.",
+     "narration": "And here's the encouraging part. The dotted line is the average manager, on 634. The model is 57 clear, and it's beaten the average in 8 of those 12 weeks.",
      "visual": "running_total_chart",
      "player": "",
      "on_screen": ""
@@ -89,7 +89,7 @@
    ]
   },
   {
-   "id": "miss",
+   "id": "lesson",
    "beats": [
     {
      "narration": "So, the biggest miss. Bruno Fernandes, away at Crystal Palace, with the captain's armband. Predicted 6.9. Actual, 3.",
@@ -104,7 +104,7 @@
      "on_screen": "A 7.7 point hole"
     },
     {
-     "narration": "Why did it happen? Look at the range. The model thought anything from 0 to 13.2 was realistic. That isn't a forecast, that's a shrug.",
+     "narration": "Why did it happen? Look at the range. The model thought anything from 0 to 13.2 was realistic. That's a wide range, and it's telling us it wasn't sure.",
      "visual": "result",
      "player": "B.Fernandes",
      "on_screen": ""
@@ -122,10 +122,33 @@
      "on_screen": ""
     },
     {
-     "narration": "So it's good at picking teams, and bad at picking captains. That's a strange thing to learn about something you built.",
+     "narration": "So its teams are ahead of the average, and its captains are where there's most to gain. That's a useful thing to know.",
      "visual": "headline",
      "player": "",
-     "on_screen": "Good at teams. Bad at captains."
+     "on_screen": "Captains: most to gain"
+    }
+   ]
+  },
+  {
+   "id": "adjustments",
+   "beats": [
+    {
+     "narration": "So what are we changing? This week, nothing, and that's on purpose. 1 good or bad week is mostly noise, so we wait until there's a pattern.",
+     "visual": "headline",
+     "player": "",
+     "on_screen": "No changes this week"
+    },
+    {
+     "narration": "The captain pick is the one we're watching. If the pattern holds, the next step is to test a different captain rule on past seasons.",
+     "visual": "captain_record",
+     "player": "",
+     "on_screen": ""
+    },
+    {
+     "narration": "The other one is that gap between predicted and actual. We'd like those 2 lines closer together, so that's on the list to test as well. Whatever we find, you'll see it here first.",
+     "visual": "running_total_chart",
+     "player": "",
+     "on_screen": ""
     }
    ]
   },
@@ -241,29 +264,6 @@
    ]
   },
   {
-   "id": "doubts",
-   "beats": [
-    {
-     "narration": "So where could it be wrong? Start with the armband. Gabriel is ahead of Haaland by 0.2 points. That's a coin toss dressed up as a decision.",
-     "visual": "captain_chart",
-     "player": "Haaland",
-     "on_screen": ""
-    },
-    {
-     "narration": "And you've seen its record. 46 points from its top picks, against 77 from simply following the crowd. If this goes wrong, nobody can say it wasn't warned.",
-     "visual": "captain_record",
-     "player": "",
-     "on_screen": ""
-    },
-    {
-     "narration": "The other doubt is that 64.9. Every week but 2, its team has scored less than it predicted. So I'd expect the actual number to be lower.",
-     "visual": "running_total_chart",
-     "player": "",
-     "on_screen": ""
-    }
-   ]
-  },
-  {
    "id": "outro",
    "beats": [
     {
@@ -273,7 +273,7 @@
      "on_screen": "Saturday, 11:00"
     },
     {
-     "narration": "Next week, this team against what actually happened. If you'd like to watch a spreadsheet be held accountable, subscribe.",
+     "narration": "Next week, this team against what actually happened. Subscribe, and come along for the ride.",
      "visual": "model_team",
      "player": "",
      "on_screen": ""
@@ -283,7 +283,7 @@
  ],
  "short": [
   {
-   "narration": "My model has captained a defender this week. Gabriel, at 6 points.",
+   "narration": "Our model has captained a defender this week. Gabriel, at 6 points.",
    "visual": "captain_chart",
    "player": "Gabriel",
    "on_screen": ""
@@ -295,25 +295,25 @@
    "on_screen": "0.2 behind"
   },
   {
-   "narration": "Its record is not good. Over 12 gameweeks, its top pick has scored 46 points. The most-owned player has scored 77.",
+   "narration": "This is the bit we're watching. Over 12 gameweeks, its top pick has scored 46 points. The most-owned player has scored 77.",
    "visual": "captain_record",
    "player": "",
    "on_screen": ""
   },
   {
-   "narration": "So it's Gabriel against the crowd. Next week, I'll show you what actually happened.",
+   "narration": "So it's Gabriel against the crowd. Next week, we'll show you what actually happened.",
    "visual": "player",
    "player": "Gabriel",
    "on_screen": "Gabriel (C)"
   }
  ],
  "titles": [
-  "My Model Found a 20-Point Haul and Captained Someone Else | FPL GW16",
-  "My Model Captained a Defender Over Haaland | FPL GW16",
-  "My FPL Model Is 122.1 Points Too Optimistic | FPL GW16"
+  "Our Model Found a 20-Point Haul and Captained Someone Else | FPL GW16",
+  "Our Model Captained a Defender Over Haaland | FPL GW16",
+  "Our FPL Model Is 122.1 Points Too Optimistic | FPL GW16"
  ],
  "thumbnail_text": "WRONG CAPTAIN",
  "thumbnail_idea": "Split screen: a grey 5 on the model's side, a huge 20 on the reality side, with a yellow strip underneath.",
- "description": "FPL gameweek 16: my points model captains Gabriel over Haaland. Last week its team was predicted 63.1 and actually scored 62, thanks to a 20-point Jackson haul it didn't captain. Plus the 3 biggest changes to its team, 1 differential, and predicted against actual over 12 gameweeks.",
+ "description": "FPL gameweek 16: our points model captains Gabriel over Haaland. Last week its team was predicted 63.1 and actually scored 62, thanks to a 20-point Jackson haul it didn't captain. Plus the 3 biggest changes to its team, 1 differential, and predicted against actual over 12 gameweeks.",
  "team_news": []
 }

@@ -14,6 +14,9 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parent.parent
 DASHBOARD = ROOT / "docs" / "index.html"
 VIEWS = Path(__file__).resolve().parent / "my_views.md"
+ADJUSTMENTS = Path(__file__).resolve().parent / "adjustments.md"
+STORY = Path(__file__).resolve().parent / "build_story.json"
+SERIES_START = 18    # the public scoreboard starts at zero here; everything before it was testing
 LONDON = ZoneInfo("Europe/London")
 DIFFERENTIAL_MAX_OWNERSHIP = 10.0
 
@@ -28,7 +31,7 @@ def read_dashboard(path=DASHBOARD):
 
 
 def read_views(event, path=VIEWS):
-    """The text under '## GW<n>' in my_views.md, or None if I have not written any this week."""
+    """The text under '## GW<n>' in my_views.md or adjustments.md, or None if there is none this week."""
     if not Path(path).exists():
         return None
     text = re.sub(r"<!--.*?-->", "", Path(path).read_text(encoding="utf-8"), flags=re.S)
@@ -70,7 +73,38 @@ def squad_changes(old, new, card):
     return len(arrivals), sorted(moves, key=lambda m: -m["predicted_gain"])[:3]
 
 
-def build(dashboard=None, views=None):
+def tracked_weeks(team_history, averages):
+    # GW1's pick was made after the event, so it never counts.
+    return [{"gw": e["event"], "predicted": r1(e["predicted_total"]), "actual": e["actual_total"],
+             "average": e.get("game_average") or averages.get(e["event"])}
+            for e in team_history if e.get("actual_total") is not None and not e.get("retrospective")]
+
+
+def totals(weeks):
+    total = lambda key: sum(w[key] or 0 for w in weeks)
+    return {
+        "weeks_counted": len(weeks), "from_gameweek": weeks[0]["gw"], "to_gameweek": weeks[-1]["gw"],
+        "model_predicted": r1(total("predicted")), "model_actual": total("actual"),
+        "actual_minus_predicted": r1(total("actual") - total("predicted")), "game_average": total("average"),
+        "model_vs_average": total("actual") - total("average"),
+        "weeks_model_beat_average": sum(w["actual"] > (w["average"] or 0) for w in weeks),
+    }
+
+
+def how_we_built_it(meta):
+    """Video 1's material. Counts come from the code and data; the rest is build_story.json, where every line names its evidence."""
+    source = (ROOT / "fpl_ml_model.py").read_text(encoding="utf-8")
+    signals = re.findall(r'"(\w+)"', re.search(r"^FEATURES = \[(.*?)^\]", source, re.S | re.M)[1])
+    return {
+        "past_performances_learned_from": meta["training_rows_total"], "this_season": meta["training_rows_current_season"],
+        "last_season": meta["training_rows_archive"], "players_forecast": meta["predicted_players"],
+        "signals_per_player": sum(not s.startswith("position_") for s in signals), "gameweeks_ahead": meta["max_weeks_ahead"],
+        "position_models": 4, "tests_of_what_to_feed_it": len(list(ROOT.glob("ablation_*.py"))),
+        **json.loads(STORY.read_text(encoding="utf-8")),
+    }
+
+
+def build(dashboard=None, views=None, start=SERIES_START):
     d = dashboard or read_dashboard()
     meta = d["META"]
     event = meta["next_event"]
@@ -86,13 +120,12 @@ def build(dashboard=None, views=None):
             by_id[p["id"]] = dict(p)
     ranked = sorted(by_id.values(), key=lambda p: -p["predicted_points"])
 
-    # GW1's pick was made after the event, so it does not count towards an honest running total.
-    scored = [e for e in d["TEAM_HISTORY"] if e.get("actual_total") is not None and not e.get("retrospective")]
     # The early weeks' game averages are only stored next to my own results. Nothing else about my team is read.
     averages = {h["event"]: h["average"] for h in d["MY_TEAM"]["my_history"]}
-    weeks = [{"gw": e["event"], "predicted": r1(e["predicted_total"]), "actual": e["actual_total"],
-              "average": e.get("game_average") or averages.get(e["event"])} for e in scored]
-    last = scored[-1]
+    everything = tracked_weeks(d["TEAM_HISTORY"], averages)
+    weeks, testing = [w for w in everything if w["gw"] >= start], [w for w in everything if w["gw"] < start]
+    history = {e["event"]: e for e in d["TEAM_HISTORY"]}
+    last = history[everything[-1]["gw"]]
     squad = {p["web_name"]: p for p in last["squad"]}
     players = []
     for b in last["breakdown"]:
@@ -107,13 +140,11 @@ def build(dashboard=None, views=None):
             "chance_of_8_plus_pct": round(100 * (p.get("haul_prob") or 0)), "owned_pct": r1(p.get("ownership_pct")),
         })
     players.sort(key=lambda p: -p["difference_counting_armband"])
-    total = lambda key: sum(w[key] or 0 for w in weeks)
 
-    pooled = d["SCORECARD"]["pooled"]
-    cap_weeks = d["SCORECARD"]["gameweeks"]
+    cap_weeks = [w for w in d["SCORECARD"]["gameweeks"] if w["event"] >= start]
     last_cap = next((w for w in cap_weeks if w["event"] == last["event"]), None)
 
-    team = next((e for e in d["TEAM_HISTORY"] if e["event"] == event), None)
+    team = history.get(event)
     if team is None:
         raise RuntimeError(f"no model team recorded for GW{event}; run pick_team.py and build_dashboard.py first")
     lookup = lambda pid: next_week_player(by_id[pid]) if pid in by_id else None
@@ -124,7 +155,8 @@ def build(dashboard=None, views=None):
     diff = next((p for p in ranked if p["ownership_pct"] < DIFFERENTIAL_MAX_OWNERSHIP and p.get("status") == "a"
                  and p["position"] != "GK"), None)
 
-    return {
+    facts = {
+        "episode": "weekly" if weeks else "launch", "series_starts_at_gameweek": start,
         "gameweek": event, "last_gameweek": last["event"],
         "deadline": deadline.astimezone(LONDON).strftime("%A %-d %B, %H:%M UK time"),
         "deadline_iso": meta["deadline_time"],
@@ -141,20 +173,6 @@ def build(dashboard=None, views=None):
         },
         "how_the_model_team_works": "The model picks a fresh squad within the 100 million budget every gameweek, with no "
                                     "transfer limits and no automatic substitutions.",
-        "running_total": {
-            "weeks": weeks, "weeks_counted": len(weeks), "from_gameweek": weeks[0]["gw"],
-            "not_tracked": [n for n in range(weeks[0]["gw"], last["event"]) if n not in {w["gw"] for w in weeks}],
-            "model_predicted": r1(total("predicted")), "model_actual": total("actual"),
-            "model_shortfall": r1(total("actual") - total("predicted")),
-            "game_average": total("average"),
-            "model_vs_average": total("actual") - total("average"),
-            "weeks_model_beat_average": sum(w["actual"] > (w["average"] or 0) for w in weeks),
-        },
-        "captain_record": {
-            "weeks": len(cap_weeks), "model_top_pick_points": pooled["model_captain_pts"],
-            "most_owned_player_points": pooled["template_captain_pts"], "best_possible_points": pooled["best_captain_pts"],
-            "note": "points before doubling",
-        },
         "captain": {
             "pick": captain, "next_best": rival, "gap_between_them": r1(captain["predicted"] - rival["predicted"]),
             "top_5": [next_week_player(p) for p in ranked[:5]],
@@ -170,7 +188,21 @@ def build(dashboard=None, views=None):
                        "starter": p["is_starter"], "captain": p["is_captain"]} for p in team["squad"]],
         },
         "my_views": views if views is not None else read_views(event),
+        "adjustments": read_views(event, ADJUSTMENTS),
     }
+    if not weeks:    # video 1: how it was built, and one line on how testing went
+        del facts["last_week"], facts["transfers"]
+        facts["how_we_built_it"] = how_we_built_it(meta)
+        facts["testing"] = {**totals(testing), "what_this_is": "private testing before the public scoreboard starts; the model was still being changed"}
+        return facts
+    facts["running_total"] = {"weeks": weeks, **totals(weeks),
+                              "not_tracked": [n for n in range(weeks[0]["gw"], last["event"]) if n not in {w["gw"] for w in weeks}]}
+    if cap_weeks:
+        points = lambda who: sum(w[who]["actual"] or 0 for w in cap_weeks)
+        facts["captain_record"] = {"weeks": len(cap_weeks), "model_top_pick_points": points("model_captain"),
+                                   "most_owned_player_points": points("template_captain"), "best_possible_points": points("best_captain"),
+                                   "note": "points before doubling"}
+    return facts
 
 
 def known_players(facts):
@@ -181,6 +213,6 @@ def known_players(facts):
             out.setdefault(p["name"], {}).update({k: v for k, v in p.items() if v is not None})
     for p in facts["captain"]["top_5"] + facts["model_team"]["squad"] + [facts["captain"]["pick"], facts["captain"]["next_best"], facts["differential"]]:
         add(p)
-    for m in facts["transfers"]["moves"]:
+    for m in facts.get("transfers", {}).get("moves", []):
         add(m["in"]); add(m["out"])
     return out

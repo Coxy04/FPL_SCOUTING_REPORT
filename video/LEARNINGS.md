@@ -12,8 +12,9 @@ showing correlation, not cause. Your own numbers in TEST_LOG.md outrank everythi
 - The first 30 seconds must deliver what the title and thumbnail promised.
 - Set up one open question in the hook or scorecard and answer it late (usually who the model captains).
 - Put a surprise or reversal at roughly 1 minute, 3 minutes and 5 minutes.
-- Tell each statistic as a story about being right or wrong. Never read a table aloud.
-- The failure is the entertainment. Own the misses plainly and be specific about them.
+- Tell each statistic as part of the story. Never read a table aloud.
+- The journey is the story: what the model chose, what happened, what we learned, what we adjust next. Never mock the model.
+- State misses plainly, with the number, then move straight to what we test because of it.
 - Title: the story first, "FPL GW<n>" last. Aim for 40-60 characters. Statements beat questions and "I was wrong" confessions.
 - Thumbnail text adds to the title and never repeats it. At most 3 words, usually a number clash.
 - At most a third of beats may be headline cards. The first full render was about half text and it dragged; show a chart, card or result instead.
@@ -31,10 +32,17 @@ showing correlation, not cause. Your own numbers in TEST_LOG.md outrank everythi
 | JxmyHighroller (NBA stats) | 2.66M subscribers, 595M views from 248 videos ([vidIQ](https://vidiq.com/youtube-stats/channel/@jxmyhighroller/)) | Charts and statistics can carry a huge channel: about 2.4M views a video, by asking how unusual something is. |
 | Secret Base / Jon Bois | Charts flown through with a moving camera, very little match footage, playful tone ([Hyperallergic](https://hyperallergic.com/jon-bois-youtube-sb-nation-chart-party/), [Wikipedia](https://en.wikipedia.org/wiki/Jon_Bois)) | You do not need footage. The chart is the set, the camera moves, and the jokes come from the data. |
 | Tifo Football | Illustrated tactics with data ([Storybench](https://www.storybench.org/how-tifo-football-is-making-soccer-analytics-more-easy-to-digest/)) | One consistent drawn look is a brand. |
-| Code Bullet ("AI learns to...") | Median video about 2.9M; biggest reported at 13-17M, sources disagree ([tracker](https://us.youtubers.me/code-bullet/youtube-videos-stats)) | Closest cousin to this channel: a person, a machine they built, and it going wrong. Make the model a character. |
+| Code Bullet ("AI learns to...") | Median video about 2.9M; biggest reported at 13-17M, sources disagree ([tracker](https://us.youtubers.me/code-bullet/youtube-videos-stats)) | Closest cousin to this channel: a person, a machine they built, and watching it improve. Make the model a character the viewer roots for. |
 
 AI-picked FPL teams already exist (Fantasy Football Hub's FPL AI, "Eddie vs The Algorithm", AI FPL, FPL Tom). "AI picks
 my team" is therefore not a hook on its own. The public running scorecard is.
+
+## Direction (maker's call, 28 Dec 2026)
+
+- The first sample was too harsh on our own work: it joked about the model instead of taking viewers along. Dropped.
+- Video 1 explains what we built and how, then reveals the first official team. The scoreboard starts at 0 in GW18.
+- Every later video: choices against actual, what we learned, what we adjust. Changes come from adjustments.md.
+- Testing results before GW18 get one honest mention in video 1 (ahead of the average, but guessing high) and then stop counting.
 
 ## Hooks and retention
 
