@@ -10,10 +10,10 @@
      "on_screen": ""
     },
     {
-     "narration": "It picked him, and it still gave the armband to somebody else. That mistake runs through the whole season, and it decides this week's captain.",
-     "visual": "headline",
-     "player": "",
-     "on_screen": "Right player. Wrong armband."
+     "narration": "It had him in the team, and still gave the armband to Bruno Fernandes, who scored 3. That mistake runs through the whole season, and this week it's done something stranger.",
+     "visual": "result",
+     "player": "B.Fernandes",
+     "on_screen": ""
     }
    ]
   },
@@ -21,16 +21,16 @@
    "id": "scorecard",
    "beats": [
     {
-     "narration": "Here's the model's team from gameweek 15. The white line is what it predicted. The green bar is what actually happened.",
+     "narration": "This is the model's team from gameweek 15. The white line is what it predicted for each player. The green bar is what actually happened.",
      "visual": "last_week_chart",
      "player": "",
      "on_screen": ""
     },
     {
-     "narration": "It predicted 63.1 points. It got 62. If you only saw that number, you'd think I'd cracked it.",
+     "narration": "It predicted 63.1 points. It actually got 62. If you only saw that number, you'd think I'd cracked it.",
      "visual": "headline",
      "player": "",
-     "on_screen": "63.1 predicted. 62 scored."
+     "on_screen": "63.1 predicted. 62 actual."
     },
     {
      "narration": "But look at who did the work. 4 players beat their prediction. The other 7 fell short. One enormous Jackson score covered for nearly everybody else.",
@@ -39,46 +39,52 @@
      "on_screen": ""
     },
     {
-     "narration": "Still, the game average was 55, so the model beat it by 7. My own team, the one I actually pick and lose sleep over, got 50.",
-     "visual": "headline",
-     "player": "",
-     "on_screen": "Model 62. Average 55. Me 50."
+     "narration": "The oddest bit is that the model didn't see it coming. It gave Jackson a 34% chance of 8 or more, and its likely range stopped at 10.9.",
+     "visual": "result",
+     "player": "N.Jackson",
+     "on_screen": ""
     },
     {
-     "narration": "The most popular players in the game, picked purely on ownership, got 68. So the crowd beat my machine, and my machine beat me.",
-     "visual": "headline",
-     "player": "",
-     "on_screen": "The crowd got 68"
+     "narration": "Hall helped. Predicted 4.6, scored 9, away at Ipswich.",
+     "visual": "result",
+     "player": "Hall",
+     "on_screen": ""
     },
     {
-     "narration": "Now the running total, which is the bit that keeps me honest. This is every gameweek I've tracked since gameweek 2. Gameweeks 6 and 14 are missing, because no model team was recorded for either.",
+     "narration": "Gibbs-White didn't. The model gave him a 45% chance of 8 or more points, the best in the whole team. He got 2.",
+     "visual": "result",
+     "player": "Gibbs-White",
+     "on_screen": ""
+    },
+    {
+     "narration": "Now the whole season. The white line is what the model predicted. The green line is what its team actually scored. The gap between them is the honest bit.",
      "visual": "running_total_chart",
      "player": "",
      "on_screen": ""
     },
     {
-     "narration": "Over 12 gameweeks the model has 691 points. The average manager has 634. That's 57 clear, and it's beaten the average in 8 of the 12.",
+     "narration": "Over 12 gameweeks it predicted 813.1 points. It actually got 691. That's 122.1 points of optimism. Gameweeks 6 and 14 are missing, because no model team was recorded for either.",
      "visual": "running_total_chart",
      "player": "",
      "on_screen": ""
     },
     {
-     "narration": "I have 563. I built the thing, and I'm 128 points behind it.",
+     "narration": "The worst week was gameweek 8. It predicted 68.2 points, and its team actually scored 26. I'd like to say something clever about that one. I can't.",
      "visual": "headline",
      "player": "",
-     "on_screen": "I'm 128 points behind"
+     "on_screen": "GW8: 68.2 predicted, 26 actual"
     },
     {
-     "narration": "Two honest warnings. The model gets a fresh squad every week, with no transfer limits. My team doesn't get that luxury, so it isn't a fair fight.",
-     "visual": "headline",
+     "narration": "It isn't useless, though. The dotted line is the average manager, on 634. The model is 57 clear, and it's beaten the average in 8 of those 12 weeks.",
+     "visual": "running_total_chart",
      "player": "",
-     "on_screen": "Not a fair fight"
+     "on_screen": ""
     },
     {
-     "narration": "And it's far too optimistic. It has predicted 813.1 points in total. It's 122.1 short of that. It ranks teams better than it counts points.",
+     "narration": "One warning. The model picks a fresh squad every week, with no transfer limits. You don't get that luxury, so don't read it as a fair race.",
      "visual": "headline",
      "player": "",
-     "on_screen": "122.1 points too optimistic"
+     "on_screen": "No transfer limits"
     }
    ]
   },
@@ -86,13 +92,13 @@
    "id": "miss",
    "beats": [
     {
-     "narration": "So, the biggest miss. Bruno Fernandes, away at Crystal Palace, with the captain's armband. Predicted 6.9. He scored 3.",
+     "narration": "So, the biggest miss. Bruno Fernandes, away at Crystal Palace, with the captain's armband. Predicted 6.9. Actual, 3.",
      "visual": "result",
      "player": "B.Fernandes",
      "on_screen": ""
     },
     {
-     "narration": "Because he was captain, that costs you double. Against the prediction, the armband turned a small miss into a 7.7 point hole.",
+     "narration": "Because he was captain, it counts double. The armband turned a small miss into a 7.7 point hole.",
      "visual": "headline",
      "player": "",
      "on_screen": "A 7.7 point hole"
@@ -105,15 +111,9 @@
     },
     {
      "narration": "It gave him a 37% chance of 8 or more points. So the likeliest story was always that he wouldn't get there. A 3 was well inside what it expected.",
-     "visual": "headline",
+     "visual": "last_week_chart",
      "player": "",
-     "on_screen": "37% chance of 8 or more"
-    },
-    {
-     "narration": "The real mistake was treating the top number as if it was certain. 6.9 sounds precise. It never was.",
-     "visual": "headline",
-     "player": "",
-     "on_screen": "6.9 was never certain"
+     "on_screen": ""
     },
     {
      "narration": "And this keeps happening. Over 12 gameweeks, the model's top pick has scored 46 points before doubling. The most-owned player each week has scored 77. A perfect captain would have got 198.",
@@ -122,7 +122,7 @@
      "on_screen": ""
     },
     {
-     "narration": "So my model is good at picking teams, and bad at picking captains. That's a strange thing to learn about something you built.",
+     "narration": "So it's good at picking teams, and bad at picking captains. That's a strange thing to learn about something you built.",
      "visual": "headline",
      "player": "",
      "on_screen": "Good at teams. Bad at captains."
@@ -133,45 +133,39 @@
    "id": "captain",
    "beats": [
     {
-     "narration": "Which brings us to gameweek 16, and the model has done something odd. Its top player this week isn't a striker. It's Gabriel. A defender. At 6 points.",
+     "narration": "Which brings us to gameweek 16. These are its top 5 players. Now, who gets the armband?",
      "visual": "captain_chart",
-     "player": "Gabriel",
+     "player": "",
      "on_screen": ""
     },
     {
-     "narration": "Arsenal are at home to Manchester United, and the model gives him a 23% chance of 8 or more. For a centre back, that's a big number.",
-     "visual": "player",
-     "player": "Gabriel",
-     "on_screen": "A defender for captain?"
-    },
-    {
-     "narration": "Just behind him is Haaland, at home to Hull. Predicted 5.8. He's averaging 6.7 points a game, and 78.5% of managers own him.",
+     "narration": "Haaland looks obvious. He's at home to Hull, he averages 6.7 points a game, and 78.5% of managers own him. The model says 5.8.",
      "visual": "player",
      "player": "Haaland",
      "on_screen": "78.5% own him"
     },
     {
-     "narration": "Then there's Jackson again, away at Chelsea. 5.7 predicted, but a 45% chance of 8 or more, which is the best of the top 5. He's the gamble.",
+     "narration": "Jackson is the gamble. Away at Chelsea, 5.7 predicted, but a 45% chance of 8 or more, which is the best of the top 5.",
      "visual": "player",
      "player": "N.Jackson",
      "on_screen": "The gamble"
     },
     {
-     "narration": "The gap between Gabriel and Haaland is 0.2 points. After what you've just seen, would you trust this model with 0.2 points?",
-     "visual": "headline",
-     "player": "",
-     "on_screen": "The gap: 0.2 points"
-    },
-    {
-     "narration": "I don't. My rule is that the model only gets its way on captain if it's 1.5 points clear of the popular pick. It isn't close.",
-     "visual": "headline",
-     "player": "",
-     "on_screen": "It needs a 1.5 point lead"
-    },
-    {
-     "narration": "So the captain is Haaland. It's not a brave choice. But the brave choices are how you end up on 46 instead of 77.",
+     "narration": "And the model has captained neither of them. It's gone for Gabriel. A defender. At 6 points.",
      "visual": "captain_chart",
-     "player": "Haaland",
+     "player": "Gabriel",
+     "on_screen": ""
+    },
+    {
+     "narration": "Arsenal are at home to Manchester United, and he has a 23% chance of 8 or more. Haaland's chance is only 18%, so there's some logic in there.",
+     "visual": "player",
+     "player": "Gabriel",
+     "on_screen": "A defender. As captain."
+    },
+    {
+     "narration": "So this is the team it's sending out. The captain is in yellow. It predicts 64.9 points, and next week we put the actual score right beside it.",
+     "visual": "model_team",
+     "player": "",
      "on_screen": ""
     }
    ]
@@ -180,40 +174,40 @@
    "id": "transfers",
    "beats": [
     {
-     "narration": "On to transfers. This is my real team. I've got 1 free transfer and 0.1 million in the bank, so nobody's coming in without somebody going out.",
-     "visual": "my_team",
+     "narration": "How did it get here? Since last week the model has changed 9 of its 15 players. It's allowed to do that. You aren't, so here are the 3 biggest upgrades.",
+     "visual": "model_team",
      "player": "",
      "on_screen": ""
     },
     {
-     "narration": "The model wants 1 move. Sell Calafiori, buy Muharemović, the Leeds defender. It thinks that's worth 5.8 points over the next 5 gameweeks, with no points hit.",
+     "narration": "First, Burn goes out and Muharemović comes in. That's 3 predicted points swapped for 5.4, the biggest gain of the lot.",
      "visual": "transfer",
-     "player": "",
+     "player": "Muharemović",
      "on_screen": ""
     },
     {
-     "narration": "Calafiori is predicted just 3 points this week, against Manchester United. 40% of managers own him, so plenty of you have the same problem.",
-     "visual": "player",
-     "player": "Calafiori",
-     "on_screen": "40% of managers own him"
-    },
-    {
-     "narration": "The worry is minutes. He's down to 130 over his last 3 games, from 203 over the 3 before that. And managers have started selling.",
-     "visual": "headline",
-     "player": "",
-     "on_screen": "203 minutes, down to 130"
-    },
-    {
-     "narration": "Muharemović costs 5.4 million, so he's cheaper too. Leeds are at home to Fulham. He's predicted 5.4 this week, and 25.4 over the next 5.",
+     "narration": "Leeds are at home to Fulham. He costs 5.4 million, and the model has him down for 25.4 points over the next 5 gameweeks.",
      "visual": "player",
      "player": "Muharemović",
-     "on_screen": "Cheaper, and predicted more"
+     "on_screen": "25.4 over the next 5"
     },
     {
-     "narration": "I could stretch to 2 or 3 moves, but I only have 1 free, so every extra one costs points. The model's best plan stops at 1, and so do I.",
-     "visual": "headline",
-     "player": "",
-     "on_screen": "1 move, no hit"
+     "narration": "Second, Isak out, Haaland in. It's 2 points better this week, but it isn't cheap. Isak is 9.3 million. Haaland is 15.8.",
+     "visual": "transfer",
+     "player": "Haaland",
+     "on_screen": ""
+    },
+    {
+     "narration": "Third, Barnes makes way for Gomez, the Brighton midfielder. That one saves money. Barnes costs 6.5 million, and Gomez costs 5.",
+     "visual": "transfer",
+     "player": "Gomez",
+     "on_screen": ""
+    },
+    {
+     "narration": "Brighton are at home to Ipswich, and only 4.7% of managers own him. The model gives him a 32% chance of 8 or more.",
+     "visual": "player",
+     "player": "Gomez",
+     "on_screen": "Only 4.7% own him"
     }
    ]
   },
@@ -221,51 +215,51 @@
    "id": "differential",
    "beats": [
     {
-     "narration": "Now the differential, and it's the same fixture. Elvedi, also of Leeds, also at home to Fulham. He costs 4.5 million, and 0.6% of managers own him.",
+     "narration": "Now the differential. Jacquet, the Liverpool defender, at home to Spurs. 5.2 million, and 8.1% of managers own him.",
      "visual": "player",
-     "player": "Elvedi",
-     "on_screen": "0.6% own him"
+     "player": "Jacquet",
+     "on_screen": "8.1% own him"
     },
     {
-     "narration": "He's predicted 5.2 points. Haaland is on 5.8, and costs 15.8 million. Elvedi costs 4.5. That's the whole argument.",
+     "narration": "The model gives him a 49% chance of 8 or more points. That's higher than Haaland, Jackson or Gabriel.",
      "visual": "headline",
      "player": "",
-     "on_screen": "5.2 points for £4.5 million"
+     "on_screen": "49% chance of 8 or more"
     },
     {
-     "narration": "The catch is the ceiling. He has an 11% chance of 8 or more. You're not buying a hero here, you're buying a cheap clean sheet chance.",
-     "visual": "headline",
-     "player": "",
-     "on_screen": "11% chance of 8 or more"
+     "narration": "Why him? A cheap defender at home, with 5.2 points predicted. Haaland is predicted 5.8, and he costs 15.8 million.",
+     "visual": "player",
+     "player": "Jacquet",
+     "on_screen": "5.2 points for £5.2 million"
     },
     {
-     "narration": "And don't buy both Leeds defenders unless you're very sure about Leeds. If Fulham score, you lose twice.",
-     "visual": "headline",
-     "player": "",
-     "on_screen": "Don't buy both"
+     "narration": "And he has form with this model. Last week it said 4.7. He actually scored 8.",
+     "visual": "result",
+     "player": "Jacquet",
+     "on_screen": ""
     }
    ]
   },
   {
-   "id": "overrule",
+   "id": "doubts",
    "beats": [
     {
-     "narration": "So where am I overruling the model? I haven't logged a personal overrule this week. But my own captain rule has done it for me.",
-     "visual": "headline",
-     "player": "",
-     "on_screen": "Where I overrule it"
-    },
-    {
-     "narration": "Left alone, the model captains Gabriel. My rule takes the armband off him and hands it to Haaland, because a 0.2 point lead isn't evidence.",
+     "narration": "So where could it be wrong? Start with the armband. Gabriel is ahead of Haaland by 0.2 points. That's a coin toss dressed up as a decision.",
      "visual": "captain_chart",
      "player": "Haaland",
      "on_screen": ""
     },
     {
-     "narration": "If Gabriel outscores Haaland this weekend, that's on my rule and not the model, and I'll put it on the scoreboard next week.",
-     "visual": "headline",
+     "narration": "And you've seen its record. 46 points from its top picks, against 77 from simply following the crowd. If this goes wrong, nobody can say it wasn't warned.",
+     "visual": "captain_record",
      "player": "",
-     "on_screen": "If Gabriel wins, I'll say so"
+     "on_screen": ""
+    },
+    {
+     "narration": "The other doubt is that 64.9. Every week but 2, its team has scored less than it predicted. So I'd expect the actual number to be lower.",
+     "visual": "running_total_chart",
+     "player": "",
+     "on_screen": ""
     }
    ]
   },
@@ -273,14 +267,14 @@
    "id": "outro",
    "beats": [
     {
-     "narration": "The deadline is Saturday at 11:00, UK time. Check the press conferences before you lock anything in, because the model can't hear them.",
+     "narration": "The deadline is Saturday at 11:00, UK time. Check the press conferences first, because the model can't hear them.",
      "visual": "headline",
      "player": "",
      "on_screen": "Saturday, 11:00"
     },
     {
-     "narration": "Next week we find out whether it's still ahead of the average, and whether I've closed the gap. If you'd like to watch someone lose to their own spreadsheet, subscribe.",
-     "visual": "running_total_chart",
+     "narration": "Next week, this team against what actually happened. If you'd like to watch a spreadsheet be held accountable, subscribe.",
+     "visual": "model_team",
      "player": "",
      "on_screen": ""
     }
@@ -289,37 +283,37 @@
  ],
  "short": [
   {
-   "narration": "My model wants a defender as captain this week. Gabriel, at 6 points. I'm not doing it.",
+   "narration": "My model has captained a defender this week. Gabriel, at 6 points.",
    "visual": "captain_chart",
    "player": "Gabriel",
    "on_screen": ""
   },
   {
-   "narration": "Over 12 gameweeks, its top pick has scored 46 points. The most-owned player has scored 77.",
-   "visual": "captain_record",
-   "player": "",
-   "on_screen": ""
-  },
-  {
-   "narration": "Haaland is at home to Hull, predicted 5.8. That's a gap of 0.2 points.",
+   "narration": "Haaland is at home to Hull, and it has him on 5.8. That's a gap of 0.2 points.",
    "visual": "player",
    "player": "Haaland",
    "on_screen": "0.2 behind"
   },
   {
-   "narration": "The model needs to be 1.5 clear before I listen. So Haaland gets the armband. Prove me wrong, Gabriel.",
-   "visual": "headline",
+   "narration": "Its record is not good. Over 12 gameweeks, its top pick has scored 46 points. The most-owned player has scored 77.",
+   "visual": "captain_record",
    "player": "",
-   "on_screen": "Haaland (C)"
+   "on_screen": ""
+  },
+  {
+   "narration": "So it's Gabriel against the crowd. Next week, I'll show you what actually happened.",
+   "visual": "player",
+   "player": "Gabriel",
+   "on_screen": "Gabriel (C)"
   }
  ],
  "titles": [
   "My Model Found a 20-Point Haul and Captained Someone Else | FPL GW16",
-  "Why I Won't Captain My Model's Top Pick | FPL GW16",
-  "My Model Beats the Average but Can't Pick a Captain | FPL GW16"
+  "My Model Captained a Defender Over Haaland | FPL GW16",
+  "My FPL Model Is 122.1 Points Too Optimistic | FPL GW16"
  ],
  "thumbnail_text": "WRONG CAPTAIN",
  "thumbnail_idea": "Split screen: a grey 5 on the model's side, a huge 20 on the reality side, with a yellow strip underneath.",
- "description": "FPL gameweek 16: my points model wants Gabriel as captain, and I'm going with Haaland. Last week it predicted 63.1 and scored 62, thanks to a 20-point Jackson haul it didn't captain. Plus 1 transfer, 1 differential, and the running total after 12 tracked gameweeks.",
+ "description": "FPL gameweek 16: my points model captains Gabriel over Haaland. Last week its team was predicted 63.1 and actually scored 62, thanks to a 20-point Jackson haul it didn't captain. Plus the 3 biggest changes to its team, 1 differential, and predicted against actual over 12 gameweeks.",
  "team_news": []
 }

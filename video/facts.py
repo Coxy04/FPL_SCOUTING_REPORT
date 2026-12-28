@@ -55,9 +55,24 @@ def next_week_player(p):
     }
 
 
+def squad_changes(old, new, card):
+    """What the model changed in its own team, best swap first. FPL position quotas are fixed, so every arrival has a departure."""
+    before, after = {p["id"]: p for p in old}, {p["id"]: p for p in new}
+    arrivals = sorted((p for i, p in after.items() if i not in before), key=lambda p: -p["predicted_points"])
+    leavers = [card(i) or {"name": p["web_name"], "team": p["team_name"], "position": p["position"]} for i, p in before.items() if i not in after]
+    moves = []
+    for p in arrivals:
+        # Best arrival replaces the weakest leaver in that position; no forecast (a blank gameweek) counts as 0.
+        out = min((x for x in leavers if x["position"] == p["position"]), key=lambda x: x.get("predicted") or 0)
+        leavers.remove(out)
+        if p["is_starter"]:
+            moves.append({"out": out, "in": card(p["id"]), "predicted_gain": r1(card(p["id"])["predicted"] - (out.get("predicted") or 0))})
+    return len(arrivals), sorted(moves, key=lambda m: -m["predicted_gain"])[:3]
+
+
 def build(dashboard=None, views=None):
     d = dashboard or read_dashboard()
-    meta, mine = d["META"], d["MY_TEAM"]
+    meta = d["META"]
     event = meta["next_event"]
     deadline = datetime.fromisoformat(meta["deadline_time"].replace("Z", "+00:00"))
     rows = [p for p in d["PLAYERS"] if p["weeks_ahead"] == 1 and not p.get("is_blank")]
@@ -73,11 +88,10 @@ def build(dashboard=None, views=None):
 
     # GW1's pick was made after the event, so it does not count towards an honest running total.
     scored = [e for e in d["TEAM_HISTORY"] if e.get("actual_total") is not None and not e.get("retrospective")]
-    my_weeks = {h["event"]: h for h in mine["my_history"]}
-    averages = {n: h["average"] for n, h in my_weeks.items()}
+    # The early weeks' game averages are only stored next to my own results. Nothing else about my team is read.
+    averages = {h["event"]: h["average"] for h in d["MY_TEAM"]["my_history"]}
     weeks = [{"gw": e["event"], "predicted": r1(e["predicted_total"]), "actual": e["actual_total"],
-              "average": e.get("game_average") or averages.get(e["event"]),
-              "mine": my_weeks.get(e["event"], {}).get("net")} for e in scored]
+              "average": e.get("game_average") or averages.get(e["event"])} for e in scored]
     last = scored[-1]
     squad = {p["web_name"]: p for p in last["squad"]}
     players = []
@@ -94,28 +108,21 @@ def build(dashboard=None, views=None):
         })
     players.sort(key=lambda p: -p["difference_counting_armband"])
     total = lambda key: sum(w[key] or 0 for w in weeks)
-    my_last = my_weeks.get(last["event"], {})
 
     pooled = d["SCORECARD"]["pooled"]
     cap_weeks = d["SCORECARD"]["gameweeks"]
     last_cap = next((w for w in cap_weeks if w["event"] == last["event"]), None)
 
-    plan, rec = mine.get("recommended_plan"), mine["captain_recommendation"]
+    team = next((e for e in d["TEAM_HISTORY"] if e["event"] == event), None)
+    if team is None:
+        raise RuntimeError(f"no model team recorded for GW{event}; run pick_team.py and build_dashboard.py first")
     lookup = lambda pid: next_week_player(by_id[pid]) if pid in by_id else None
-    transfers = {"advice": "hold", "moves": []}
-    if plan and not plan["wait_weeks"]:
-        # Pair sales and purchases by position, as FPL itself does.
-        order = lambda ps: sorted(ps, key=lambda p: (p["position"], p["id"]))
-        transfers = {
-            "advice": "move now", "gain_over_5_gameweeks": r1(plan["net_gain"]), "points_hit": plan["hit_cost"],
-            "moves": [{"out": lookup(o["id"]) or {"name": o["web_name"]}, "in": lookup(i["id"]) or {"name": i["web_name"]}}
-                      for o, i in zip(order(plan["transfers_out"]), order(plan["transfers_in"]))][:3],
-        }
-    elif plan:
-        transfers["advice"] = f"hold for {plan['wait_weeks']} gameweek(s), then move"
-    owned = {p["id"] for p in mine["current_squad"]}
-    diffs = [p for p in ranked if p["ownership_pct"] < DIFFERENTIAL_MAX_OWNERSHIP and p["id"] not in owned
-             and p.get("status") == "a" and p["position"] != "GK"]
+    captain = lookup(next(p["id"] for p in team["squad"] if p["is_captain"]))
+    rival = next_week_player(next(p for p in ranked if p["web_name"] != captain["name"]))
+    changes, moves = squad_changes(last["squad"], team["squad"], lookup)
+    picked = {p["id"] for p in team["squad"]}
+    diff = next((p for p in ranked if p["ownership_pct"] < DIFFERENTIAL_MAX_OWNERSHIP and p.get("status") == "a"
+                 and p["position"] != "GK"), None)
 
     return {
         "gameweek": event, "last_gameweek": last["event"],
@@ -124,7 +131,7 @@ def build(dashboard=None, views=None):
         "last_week": {
             "model_predicted": r1(last["predicted_total"]), "model_actual": last["actual_total"],
             "model_difference": r1(last["actual_total"] - last["predicted_total"]),
-            "game_average": last.get("game_average"), "my_real_team": my_last.get("net"),
+            "game_average": last.get("game_average"),
             "model_vs_average": last["actual_total"] - last["game_average"] if last.get("game_average") else None,
             "most_owned_players_team": last.get("template_total"),
             "players": players, "biggest_hit": players[0], "biggest_miss": players[-1],
@@ -133,15 +140,14 @@ def build(dashboard=None, views=None):
                 "best_possible": last_cap["best_captain"]},
         },
         "how_the_model_team_works": "The model picks a fresh squad within the 100 million budget every gameweek, with no "
-                                    "transfer limits and no automatic substitutions. My real team has transfer limits.",
+                                    "transfer limits and no automatic substitutions.",
         "running_total": {
             "weeks": weeks, "weeks_counted": len(weeks), "from_gameweek": weeks[0]["gw"],
             "not_tracked": [n for n in range(weeks[0]["gw"], last["event"]) if n not in {w["gw"] for w in weeks}],
             "model_predicted": r1(total("predicted")), "model_actual": total("actual"),
             "model_shortfall": r1(total("actual") - total("predicted")),
-            "game_average": total("average"), "my_real_team": total("mine"),
+            "game_average": total("average"),
             "model_vs_average": total("actual") - total("average"),
-            "model_vs_my_team": total("actual") - total("mine"),
             "weeks_model_beat_average": sum(w["actual"] > (w["average"] or 0) for w in weeks),
         },
         "captain_record": {
@@ -150,18 +156,18 @@ def build(dashboard=None, views=None):
             "note": "points before doubling",
         },
         "captain": {
-            "pick": lookup(rec["chosen_id"]), "raw_model_pick": lookup(rec["model_pick"]["id"]),
-            "gap_between_them": r1(rec["edge"]), "gap_needed_to_follow_model": rec["margin"],
-            "my_rule_overruled_the_model": rec["chosen_id"] != rec["model_pick"]["id"],
+            "pick": captain, "next_best": rival, "gap_between_them": r1(captain["predicted"] - rival["predicted"]),
             "top_5": [next_week_player(p) for p in ranked[:5]],
         },
-        "transfers": transfers, "differential": next_week_player(diffs[0]) if diffs else None,
-        "my_team": {
-            "bank": mine["bank"], "free_transfers": mine["free_transfers"], "season_points": mine["my_history"][-1]["total"],
-            "rank": mine["my_history"][-1]["rank"],
+        "transfers": {
+            "what_this_is": "changes the model made to its own team; it has no transfer limit, so these are ideas, not a plan for one real team",
+            "compared_with_gameweek": last["event"], "players_changed": changes, "players_kept": len(team["squad"]) - changes, "moves": moves,
+        },
+        "differential": {**next_week_player(diff), "in_model_team": diff["id"] in picked} if diff else None,
+        "model_team": {
+            "predicted_total": r1(team["predicted_total"]),
             "squad": [{**(lookup(p["id"]) or {"name": p["web_name"], "position": p["position"], "predicted": 0}),
-                       "starter": p["is_starter"]} for p in mine["current_squad"]],
-            "sell_warnings": [s["note"] for s in mine.get("sell_signals") or [] if s["level"] == "sell"],
+                       "starter": p["is_starter"], "captain": p["is_captain"]} for p in team["squad"]],
         },
         "my_views": views if views is not None else read_views(event),
     }
@@ -173,7 +179,7 @@ def known_players(facts):
     def add(p):
         if p and p.get("name"):
             out.setdefault(p["name"], {}).update({k: v for k, v in p.items() if v is not None})
-    for p in facts["captain"]["top_5"] + facts["my_team"]["squad"] + [facts["captain"]["pick"], facts["captain"]["raw_model_pick"], facts["differential"]]:
+    for p in facts["captain"]["top_5"] + facts["model_team"]["squad"] + [facts["captain"]["pick"], facts["captain"]["next_best"], facts["differential"]]:
         add(p)
     for m in facts["transfers"]["moves"]:
         add(m["in"]); add(m["out"])

@@ -16,7 +16,7 @@ COMMON = {"model": MODEL, "betas": ["server-side-fallback-2026-07-01"], "fallbac
 ATTEMPTS = 4
 
 Visual = Literal["headline", "result", "last_week_chart", "running_total_chart", "captain_chart", "captain_record",
-                 "player", "transfer", "my_team"]
+                 "player", "transfer", "model_team"]
 
 
 class Beat(pydantic.BaseModel):
@@ -27,7 +27,7 @@ class Beat(pydantic.BaseModel):
 
 
 class Section(pydantic.BaseModel):
-    id: Literal["hook", "scorecard", "miss", "captain", "transfers", "differential", "overrule", "outro"]
+    id: Literal["hook", "scorecard", "miss", "captain", "transfers", "differential", "doubts", "outro"]
     beats: List[Beat]
 
 
@@ -51,11 +51,12 @@ class Review(pydantic.BaseModel):
 
 
 SYSTEM = f"""You write the weekly script for "My model vs reality", a UK Fantasy Premier League YouTube channel. \
-One person built a points model, and each week they show how wrong or right it was and what it says next. The script \
-is read out in their voice, first person, so it must be true of them.
+One person built a points model that picks its own team, and each week they compare what it predicted with what actually \
+happened. The model's team is the only team in the show. The script is read out in the builder's voice, first person, so it must be true of them.
 
 Truth rules
 - Every statistic comes from FACTS. Do no arithmetic: if a total or difference is not in FACTS, leave it out.
+- Never mention the narrator's own FPL team, rank or transfers, or imply they are making these moves: "the model captains", never "I'm captaining".
 - Opinions come only from my_views in FACTS. Never invent an opinion, a feeling, a match memory, a quote or a fixture.
 - Injury and team news comes only from NEWS, and each item you use goes in team_news with its URL. If NEWS has \
 nothing on a player, do not guess; you may say to check the press conferences before the deadline.
@@ -65,13 +66,13 @@ chance of 8 or more points is fine; inventing what happened in the match is not.
 
 Sections, in this order: {", ".join(checks.SECTIONS)}
 - hook: last week's biggest hit or miss, at most {checks.HOOK_MAX} words, no greeting.
-- scorecard: predicted against actual, the game average, my real team, then the running total. Mention the untracked gameweeks once.
+- scorecard: the model's predicted total against its actual total, last week and then across the season. The game average is only context. Mention the untracked gameweeks once.
 - miss: the biggest miss and why.
-- captain: the pick, the alternatives, the reasons.
-- transfers: up to 3 moves from FACTS, or why holding is right.
+- captain: who the model captains, the alternatives, the reasons.
+- transfers: up to 3 of the changes the model made to its own team, and why its numbers prefer them. Say once that it has no transfer limit.
 - differential: the one in FACTS.
-- overrule: where I disagree with the model. Use my_views. If my_views is null, say I haven't logged a personal \
-overrule this week, and cover where my captain rule overruled the model's raw top pick if FACTS says it did.
+- doubts: where the model could be wrong this week: thin gaps, wide ranges, its captain record, its habit of predicting \
+too high or low. If my_views is not null, use it here as my opinion of the model's picks.
 - outro: one line on what to watch for and a request to subscribe.
 
 Length: {checks.WORDS_MIN}-{checks.WORDS_MAX} words of main narration in total (aim for 1050), 30-45 beats, none over {checks.BEAT_MAX} words.
@@ -84,7 +85,7 @@ Round only as FACTS does. Say "chance of 8 or more points". Say prices as "£5.4
 
 Visuals, one per beat; change them often:
 - headline: big on_screen text. result: last week's predicted vs actual for `player` (must be in last_week.players).
-- last_week_chart, running_total_chart, captain_chart (top 5 for next week), captain_record, transfer, my_team.
+- last_week_chart, running_total_chart, captain_chart (top 5 for next week), captain_record, transfer, model_team (its next eleven).
 - captain_chart lights up `player` part way through; use "" until you want to show who it is, so the picture never spoils the pick.
 - player: next week's card for `player` (must be in PLAYER CARDS).
 `player` is "" when unused. on_screen is a caption of at most 8 words, or "".

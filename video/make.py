@@ -20,7 +20,7 @@ from video import checks, experiments, facts as vf, gate, voice
 HERE = Path(__file__).resolve().parent
 OUT, STUDIO = HERE / "out", HERE / "studio"
 FPS = 30
-NEEDED = ["ANTHROPIC_API_KEY", "ELEVENLABS_API_KEY", "ELEVENLABS_VOICE_ID", "YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"]
+NEEDED = ["ANTHROPIC_API_KEY", "YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"]
 
 
 def narrate(beats, name):
@@ -30,8 +30,7 @@ def narrate(beats, name):
     folder.mkdir(parents=True)
     out = []
     for i, b in enumerate(beats):
-        near = lambda j: beats[j]["narration"] if 0 <= j < len(beats) else ""
-        length, words = voice.speak(b["narration"], folder / f"{i:02d}.wav", near(i - 1), near(i + 1))
+        length, words = voice.speak(b["narration"], folder / f"{i:02d}.wav")
         out.append({**{k: b[k] for k in ("visual", "player", "on_screen")}, "audio": f"audio/{name}/{i:02d}.wav",
                     "frames": round(length * FPS), "words": words})
     return out
@@ -74,15 +73,15 @@ def describe(facts, script, chapters):
 
 
 CHAPTERS = {"hook": "Last week's shock", "scorecard": "Model vs reality", "miss": "The biggest miss", "captain": "Captain",
-            "transfers": "Transfers", "differential": "Differential", "overrule": "Overruling the model", "outro": "Before the deadline"}
+            "transfers": "What the model changed", "differential": "Differential", "doubts": "Where the model could be wrong", "outro": "Before the deadline"}
 
 
 def save_documents(facts, script):
     """The written pack: script, titles, thumbnail idea, chart data and the Short."""
-    rows = [["chart", "label", "predicted", "actual", "average", "my_team"]]
-    rows += [["last gameweek", p["name"], p["predicted"], p["actual"], "", ""] for p in facts["last_week"]["players"]]
-    rows += [["season", f"GW{w['gw']}", w["predicted"], w["actual"], w["average"], w["mine"]] for w in facts["running_total"]["weeks"]]
-    rows += [["captain options", p["name"], p["predicted"], "", "", ""] for p in facts["captain"]["top_5"]]
+    rows = [["chart", "label", "predicted", "actual", "average"]]
+    rows += [["last gameweek", p["name"], p["predicted"], p["actual"], ""] for p in facts["last_week"]["players"]]
+    rows += [["season", f"GW{w['gw']}", w["predicted"], w["actual"], w["average"]] for w in facts["running_total"]["weeks"]]
+    rows += [["captain options", p["name"], p["predicted"], "", ""] for p in facts["captain"]["top_5"]]
     with open(OUT / "chart_data.csv", "w", newline="", encoding="utf-8") as f:
         csv.writer(f).writerows(rows)
     md = [f"# Gameweek {facts['gameweek']}", "", f"Deadline: {facts['deadline']}", "", "## Titles", ""]
@@ -90,13 +89,15 @@ def save_documents(facts, script):
     md += ["", "## Thumbnail", "", f"{script['thumbnail_idea']} Words: {script['thumbnail_text']}", ""]
     for s in script["sections"]:
         md += [f"## {CHAPTERS[s['id']]}", ""] + [f"{b['narration']}  \n_[{b['visual']}{': ' + b['player'] if b['player'] else ''}]_\n" for b in s["beats"]]
-    md += ["## Short", ""] + [b["narration"] + "\n" for b in script["short"]] + ["## Chart data", "", "| " + " | ".join(rows[0]) + " |", "|" + "---|" * 6]
+    md += ["## Short", ""] + [b["narration"] + "\n" for b in script["short"]] + ["## Chart data", "", "| " + " | ".join(rows[0]) + " |", "|" + "---|" * 5]
     md += ["| " + " | ".join(str(c) for c in r) + " |" for r in rows[1:]]
     (OUT / "script.md").write_text("\n".join(md) + "\n", encoding="utf-8")
 
 
 def preflight(facts, key):
     problems = [f"{n} is not set" for n in NEEDED if not os.environ.get(n)]
+    if not voice.has_real_voice():
+        problems.append("the voice (requirements-voice.txt) is not installed")
     if datetime.fromisoformat(facts["deadline_iso"].replace("Z", "+00:00")) < datetime.now(timezone.utc) + timedelta(hours=1):
         problems.append(f"the dashboard data is for GW{facts['gameweek']}, whose deadline has passed or is under an hour away")
     if facts["last_gameweek"] != facts["gameweek"] - 1:
@@ -147,7 +148,7 @@ def main():
     (OUT / "facts.json").write_text(json.dumps(facts, indent=1, ensure_ascii=False), encoding="utf-8")
     save_documents(facts, script)
     if not voice.has_real_voice():
-        print("DRAFT VOICE: no ElevenLabs key, using a robotic placeholder. This can never be published.")
+        print("DRAFT: the voice (requirements-voice.txt) is not installed, so this draft is silent with captions. It can never be published.")
 
     # The thumbnail shows whichever result the hook is about.
     hook = script["sections"][0]["beats"]

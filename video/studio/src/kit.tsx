@@ -9,7 +9,7 @@ loadFont({family: 'Body', url: staticFile('fonts/Inter-Medium.otf'), weight: '50
 
 export const C = {
   bg: '#0f1512', panel: '#18211c', panel2: '#212c26', line: '#33423a', ink: '#f2f6f2', ink2: '#b7c3ba', muted: '#8a988f',
-  model: '#199e70', me: '#c98500', average: '#9085e9', good: '#45c27a', bad: '#e06555',
+  model: '#199e70', pick: '#c98500', average: '#9085e9', good: '#45c27a', bad: '#e06555',
 };
 export const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 export const fmt = (n: number, dp = 1) => n.toFixed(Number.isInteger(n) ? 0 : dp);

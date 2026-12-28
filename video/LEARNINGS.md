@@ -10,7 +10,7 @@ showing correlation, not cause. Your own numbers in TEST_LOG.md outrank everythi
 <!-- RULES START -->
 - Open on the clash between a prediction and what happened. First sentence contains the number. No greeting, no channel intro.
 - The first 30 seconds must deliver what the title and thumbnail promised.
-- Set up one open question in the hook or scorecard and answer it late (the captain pick or the overrule).
+- Set up one open question in the hook or scorecard and answer it late (usually who the model captains).
 - Put a surprise or reversal at roughly 1 minute, 3 minutes and 5 minutes.
 - Tell each statistic as a story about being right or wrong. Never read a table aloud.
 - The failure is the entertainment. Own the misses plainly and be specific about them.
@@ -18,6 +18,7 @@ showing correlation, not cause. Your own numbers in TEST_LOG.md outrank everythi
 - Thumbnail text adds to the title and never repeats it. At most 3 words, usually a number clash.
 - At most a third of beats may be headline cards. The first full render was about half text and it dragged; show a chart, card or result instead.
 - Tags: exact player names people misspell, plus the gameweek. They matter little; do not stuff them.
+- The model's team is the only team in the show: what it predicted against what actually happened. Never the maker's own team.
 <!-- RULES END -->
 
 ## Who gets the views
@@ -73,11 +74,23 @@ set: gameweek terms, the players discussed, and accent-free spellings of their n
 
 - YouTube does not monetise mass-produced or templated videos "with little to no variation"
   ([YouTube Help](https://support.google.com/youtube/answer/1311392?hl=en)). **A fully automatic weekly video with nothing of yours
-  in it is exactly the profile at risk.** Protection: your voice, a few lines in my_views.md each week, varied structure.
+  in it is exactly the profile at risk.** Protection: a few lines in my_views.md each week, varied structure.
 - Uploads from an unaudited API project created after 28 July 2020 are locked to private
   ([Google](https://developers.google.com/youtube/v3/docs/videos/insert)). The audit is a form, and nothing auto-posts publicly until it passes.
+- The voice is Kokoro, a stock voice other channels can use too, so it does not protect the channel the way your own would.
+  Your own recording, or Pocket TTS copying your voice for free, would be stronger.
 - Cloning your own voice appears on YouTube's list of uses that do not need disclosure
   ([YouTube Help](https://support.google.com/youtube/answer/14328491?hl=en-GB)). We declare it anyway; it is one line in upload.py.
+
+## Voice
+
+28 Dec 2026: the robotic placeholder made the whole video feel cheap; never show a draft with one. Paid voices are ruled out.
+
+| Free option | Verdict |
+|---|---|
+| Kokoro ([Apache 2.0](https://huggingface.co/hexgrad/Kokoro-82M)) | In use. Gives exact word timings for captions. 6.5 minutes of speech took about 3 minutes on 4 cores. Gets some player names wrong, so `pronunciations.json` corrects them. |
+| Pocket TTS ([MIT code, CC BY 4.0 model](https://huggingface.co/kyutai/pocket-tts-without-voice-cloning)) | Runner-up, can copy your own voice. Needs a credit in the description, gives no word timings, and some of its stock voices are non-commercial. |
+| Chatterbox (MIT) | Not tried. Can copy a voice, but reported to be slow without a graphics card. |
 
 ## Animation tools
 

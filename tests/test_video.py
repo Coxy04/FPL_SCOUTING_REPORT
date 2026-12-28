@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from video import checks, facts as vf, gate, make  # noqa: E402
+from video import checks, facts as vf, gate, make, voice  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 
@@ -31,6 +31,21 @@ class VideoFacts(unittest.TestCase):
         self.assertTrue(miss["captain"])
         self.assertAlmostEqual(miss["difference_counting_armband"], 2 * miss["difference"], delta=0.11)
 
+    def test_only_the_models_team_is_in_the_facts(self):
+        text = json.dumps(self.facts)
+        for word in ("my_team", "my_real_team", "free_transfers", "mine"):
+            self.assertNotIn(word, text)
+        squad = self.facts["model_team"]["squad"]
+        self.assertEqual([p["name"] for p in squad if p["captain"]], [self.facts["captain"]["pick"]["name"]])
+
+    def test_squad_changes_pair_positions_and_rank_by_gain(self):
+        p = lambda i, pos, pts, start=True: {"id": i, "web_name": str(i), "team_name": "T", "position": pos, "predicted_points": pts, "is_starter": start}
+        cards = {1: 2.0, 3: 6.0, 4: 5.0, 5: 4.0}
+        old, new = [p(1, "DEF", 2), p(2, "MID", 1), p(5, "MID", 4)], [p(3, "DEF", 6), p(4, "MID", 5), p(5, "MID", 4)]
+        n, moves = vf.squad_changes(old, new, lambda i: {"name": str(i), "position": "DEF" if i in (1, 3) else "MID", "predicted": cards[i]} if i in cards else None)
+        self.assertEqual(n, 2)
+        self.assertEqual([(m["out"]["name"], m["in"]["name"], m["predicted_gain"]) for m in moves], [("2", "4", 5.0), ("1", "3", 4.0)])
+
     def test_good_script_passes(self):
         self.assertEqual(checks.check(self.script, self.facts, set()), [])
 
@@ -48,7 +63,7 @@ class VideoFacts(unittest.TestCase):
 
     def test_tags_use_searchable_names_and_fit(self):
         tags = make.tags(self.facts, self.script)
-        for t in ("Jackson fpl", "Fernandes fpl", "Muharemovic fpl", "fpl gw16"):
+        for t in ("Jackson fpl", "Fernandes fpl", "Jacquet fpl", "fpl gw16"):
             self.assertIn(t, tags)
         self.assertLess(sum(len(t) + 3 for t in tags), 500)
 
@@ -59,6 +74,17 @@ class VideoFacts(unittest.TestCase):
             self.assertEqual(vf.read_views(17, path), "Keep Calafiori.")
             self.assertIsNone(vf.read_views(7, path))
             self.assertIsNone(vf.read_views(1, path))
+
+
+class Voice(unittest.TestCase):
+    def test_pieces_join_into_written_words(self):
+        pieces = [("78.5", "", 0.1, 0.9), ("%", " ", None, None), ("own", " ", 0.9, 1.1), ("him", "", 1.1, 1.3), (".", "", None, None)]
+        self.assertEqual(voice.group_words(pieces, "78.5% own him."), [["78.5%", 0.1, 0.9], ["own", 0.9, 1.1], ["him.", 1.1, 1.3]])
+        self.assertIsNone(voice.group_words(pieces, "something else"))
+
+    def test_names_are_marked_whole_words_only(self):
+        self.assertIn("[Groß](/", voice.mark_names("Groß, at home."))
+        self.assertEqual(voice.mark_names("Rayan"), "Rayan")
 
 
 class Gate(unittest.TestCase):

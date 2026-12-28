@@ -11,9 +11,10 @@ Create an API key at console.anthropic.com and add it as the secret `ANTHROPIC_A
 
 Secrets go in: the repo on GitHub, Settings, Secrets and variables, Actions, New repository secret.
 
-## 2. Your voice (ElevenLabs)
-Clone your own voice on elevenlabs.io (a paid plan is needed for cloning and commercial use), then add `ELEVENLABS_API_KEY`
-and `ELEVENLABS_VOICE_ID`. Without these you still get drafts, with a robotic voice that can never be published.
+## 2. The voice (free, nothing to set up)
+Kokoro runs on the server: no account, key or fee, and its licence (Apache 2.0) allows videos that earn money. Change the
+speaker with `VOICE` in `voice.py`. If a name is said wrongly, add it to `pronunciations.json`.
+To hear it on your own computer: `pip install -r requirements-voice.txt` (Python 3.12 or older).
 
 ## 3. YouTube access
 1. In console.cloud.google.com create a project. Enable **YouTube Data API v3** and **YouTube Analytics API**.
@@ -40,14 +41,14 @@ To stop everything: set `AUTO_PUBLISH` to `false`.
 `ODDS_API_KEY` is optional. Add it as a secret to keep the bookmaker odds you use locally.
 
 ## Each week
-Add a few lines under `## GW<n>` in `my_views.md`. It is optional, but it is what makes the video yours, and it is the best
+Add a few lines under `## GW<n>` in `my_views.md`. It is optional, but it is what makes the video yours (your opinion of the model's picks, not your own team), and it is the best
 protection against YouTube's rule on mass-produced content.
 
 If you also run `refresh_dashboard.ps1` on your PC, run `git pull` first, because the server now commits to the same files.
 
 ## Safety stops
 A video is not published if: any number in the script is not in the data; a second Claude pass finds an unsupported claim;
-team news cites a page that was not in the search results; the data is for the wrong gameweek; the voice is the placeholder;
+team news cites a page that was not in the search results; the data is for the wrong gameweek; the voice did not load;
 or that gameweek is already published. GitHub emails you when a run fails.
 
 ## Try it locally

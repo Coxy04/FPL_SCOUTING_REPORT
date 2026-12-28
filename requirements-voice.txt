@@ -1,0 +1,4 @@
+# Free voice. Needs Python 3.10-3.12.
+kokoro>=0.9.4
+torch<2.9    # newer versions break a library Kokoro uses
+soundfile

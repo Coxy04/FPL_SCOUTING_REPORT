@@ -104,8 +104,8 @@ const RunningTotal: React.FC<SceneProps> = ({facts, total}) => {
   const t = useSpan(total, 0.05, 0.72);
   const W = 1000, H = tall ? 900 : 365;
   const series = [
-    {key: 'actual', label: 'Model', color: C.model}, {key: 'average', label: 'Average', color: C.average}, {key: 'mine', label: 'My team', color: C.me},
-  ].map((s) => { let sum = 0; return {...s, pts: [0, ...weeks.map((w: Any) => (sum += w[s.key] ?? 0))]}; });
+    {key: 'predicted', label: 'Predicted', color: C.ink}, {key: 'actual', label: 'Actual', color: C.model}, {key: 'average', label: 'Average', color: C.average, dash: '3 14'},
+  ].map((s: {key: string; label: string; color: string; dash?: string}) => { let sum = 0; return {...s, pts: [0, ...weeks.map((w: Any) => (sum += w[s.key] ?? 0))]}; });
   const max = Math.max(...series.flatMap((s) => s.pts)) * 1.04;
   const at = t * weeks.length;
   const x = (i: number) => (i / weeks.length) * W * 0.8;
@@ -117,9 +117,9 @@ const RunningTotal: React.FC<SceneProps> = ({facts, total}) => {
   [...heads].sort((a, b) => y(a.value) - y(b.value)).forEach((h) => { floor = Math.max(y(h.value), floor + (tall ? 70 : 42)); slots[h.key] = floor; });
   const push = Math.max(0, floor - H - 10);
   return (
-    <Page title={`Running total, ${weeks.length} tracked gameweeks`}>
+    <Page title={`The model's team: predicted v actual, ${weeks.length} gameweeks`}>
       <svg viewBox={`-10 -40 ${W + 20} ${H + 90}`} style={{width: '100%', overflow: 'visible'}}>
-        {[0, 200, 400, 600, 800].filter((v) => v < max).map((v) => (
+        {Array.from({length: 6}, (_, i) => i * (max > 1000 ? 500 : 200)).filter((v) => v < max).map((v) => (
           <g key={v}><line x1={0} x2={W * 0.8} y1={y(v)} y2={y(v)} stroke={C.line} strokeWidth={1.5} /><text x={0} y={y(v) - 7} fill={C.muted} style={{font: '500 17px Body'}}>{v || ''}</text></g>
         ))}
         {weeks.map((w: Any, i: number) => (i % (tall ? 2 : 1) ? null : <text key={w.gw} x={x(i + 1)} y={H + 34} textAnchor="middle" fill={C.muted} style={{font: '500 17px Body'}}>GW{w.gw}</text>))}
@@ -128,7 +128,7 @@ const RunningTotal: React.FC<SceneProps> = ({facts, total}) => {
           const d = s.pts.slice(0, whole + 1).map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join('') + `L${x(at)},${y(s.value)}`;
           return (
             <g key={s.key}>
-              <path d={d} fill="none" stroke={s.color} strokeWidth={6} strokeLinejoin="round" strokeLinecap="round" />
+              <path d={d} fill="none" stroke={s.color} strokeWidth={s.dash ? 4 : 6} strokeDasharray={s.dash} strokeLinejoin="round" strokeLinecap="round" />
               <circle cx={x(at)} cy={y(s.value)} r={10} fill={s.color} stroke={C.bg} strokeWidth={3} />
               <text x={x(at) + 22} y={slots[s.key] - push + 10} fill={C.ink} style={{font: `900 ${tall ? 42 : 32}px Display`}}>{Math.round(s.value)}
                 <tspan dx={9} fill={C.ink2} style={{font: `500 ${tall ? 30 : 22}px Body`}}>{s.label}</tspan></text>
@@ -162,7 +162,7 @@ const CaptainChart: React.FC<SceneProps> = ({facts, total, player}) => {
               </div>
               <div style={{flex: 1, position: 'relative', height: 58 * u}}>
                 <div style={{position: 'absolute', top: '44%', height: '12%', left: `${(100 * r.range_low) / max}%`, width: `${(100 * t * (r.range_high - r.range_low)) / max}%`, background: C.line, borderRadius: 9}} />
-                <div style={{position: 'absolute', top: '12%', height: '76%', width: `${(100 * t * r.predicted) / max}%`, background: chosen && frame >= reveal ? C.me : C.model, borderRadius: `0 ${6 * u}px ${6 * u}px 0`}} />
+                <div style={{position: 'absolute', top: '12%', height: '76%', width: `${(100 * t * r.predicted) / max}%`, background: chosen && frame >= reveal ? C.pick : C.model, borderRadius: `0 ${6 * u}px ${6 * u}px 0`}} />
               </div>
               <div style={{width: 110 * u, font: `900 ${50 * u}px Display`, textAlign: 'right'}}>{r.predicted.toFixed(1)}</div>
             </div>
@@ -235,13 +235,13 @@ const Transfer: React.FC<SceneProps> = ({facts, player, total}) => {
   const {u, tall} = useLayout();
   const moves = facts.transfers.moves;
   const go = usePop(Math.round(total * 0.3), 15);
-  if (!moves.length) return <Headline {...({facts, text: 'Hold the transfer', cards: {}, player, total} as SceneProps)} />;
+  if (!moves.length) return <Headline {...({facts, text: 'No changes this week', cards: {}, player, total} as SceneProps)} />;
   const m = moves.find((x: Any) => x.in.name === player || x.out.name === player) ?? moves[0];
   const dim = 1 - 0.45 * go;
   return (
     <AbsoluteFill style={{color: C.ink, display: 'flex', flexDirection: tall ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: 60 * u, padding: tall ? '0 0 24%' : '0 0 5%'}}>
-      <div style={{width: 760 * u, opacity: dim, transform: `scale(${1 - 0.1 * go}) rotate(${-3 * go}deg)`}}><Card p={m.out} accent={C.bad} size={0.72} /><Tag color={C.bad}>Sell</Tag></div>
-      <div style={{width: 760 * u, opacity: go, transform: `translate${tall ? 'Y' : 'X'}(${(1 - go) * 700 * u}px) scale(${0.9 + 0.13 * go})`}}><Card p={m.in} accent={C.good} size={0.72} /><Tag color={C.good}>Buy</Tag></div>
+      <div style={{width: 760 * u, opacity: dim, transform: `scale(${1 - 0.1 * go}) rotate(${-3 * go}deg)`}}><Card p={m.out} accent={C.bad} size={0.72} /><Tag color={C.bad}>Out</Tag></div>
+      <div style={{width: 760 * u, opacity: go, transform: `translate${tall ? 'Y' : 'X'}(${(1 - go) * 700 * u}px) scale(${0.9 + 0.13 * go})`}}><Card p={m.in} accent={C.good} size={0.72} /><Tag color={C.good}>In</Tag></div>
     </AbsoluteFill>
   );
 };
@@ -250,13 +250,13 @@ const Tag: React.FC<{color: string; children: React.ReactNode}> = ({color, child
   return <div style={{font: `900 ${50 * u}px Display`, color, textAlign: 'center', marginTop: 18 * u}}>{children}</div>;
 };
 
-const MyTeam: React.FC<SceneProps> = ({facts, total}) => {
+const ModelTeam: React.FC<SceneProps> = ({facts, total}) => {
   const {u, tall} = useLayout();
   const frame = useCurrentFrame();
-  const eleven = facts.my_team.squad.filter((p: Any) => p.starter);
+  const eleven = facts.model_team.squad.filter((p: Any) => p.starter);
   let n = 0;
   return (
-    <Page title={`My real team, gameweek ${facts.gameweek}`} gap={18}>
+    <Page title={`The model's team, gameweek ${facts.gameweek}`} gap={18}>
       <div style={{perspective: 1500, flex: tall ? undefined : 1, height: tall ? 1000 * u : undefined}}>
         <div style={{height: '100%', transform: `rotateX(${14 - 5 * useSpan(total, 0, 1)}deg)`, transformOrigin: 'bottom', borderRadius: 24 * u, border: `${3 * u}px solid #3f7d5c`,
           background: 'repeating-linear-gradient(#1c4a33 0 12.5%, #20543a 12.5% 25%)', display: 'flex', flexDirection: 'column', justifyContent: 'space-around', padding: 16 * u}}>
@@ -265,10 +265,10 @@ const MyTeam: React.FC<SceneProps> = ({facts, total}) => {
               {eleven.filter((p: Any) => p.position === pos).map((p: Any) => {
                 const d = 6 + n++ * Math.min(6, total * 0.04);
                 const t = interpolate(frame, [d, d + 12], [0, 1], {...clamp, easing: Easing.out(Easing.back(1.6))});
-                const cap = p.name === facts.captain.pick?.name;
+                const cap = p.captain;
                 return (
                   <div key={p.name} style={{textAlign: 'center', opacity: Math.min(1, t * 2), transform: `translateY(${(1 - t) * -160 * u}px)`, minWidth: 170 * u}}>
-                    <div style={{display: 'inline-block', background: cap ? C.me : C.ink, color: C.bg, borderRadius: 12 * u, padding: `${6 * u}px ${18 * u}px`, font: `900 ${44 * u}px Display`}}>{p.predicted.toFixed(1)}</div>
+                    <div style={{display: 'inline-block', background: cap ? C.pick : C.ink, color: C.bg, borderRadius: 12 * u, padding: `${6 * u}px ${18 * u}px`, font: `900 ${44 * u}px Display`}}>{p.predicted.toFixed(1)}</div>
                     <div style={{font: `700 ${27 * u}px Display`, marginTop: 5 * u}}>{p.name}{cap ? ' (C)' : ''}</div>
                   </div>
                 );
@@ -283,5 +283,5 @@ const MyTeam: React.FC<SceneProps> = ({facts, total}) => {
 
 export const SCENES: Record<string, React.FC<SceneProps>> = {
   headline: Headline, result: Result, last_week_chart: LastWeek, running_total_chart: RunningTotal, captain_chart: CaptainChart,
-  captain_record: CaptainRecord, player: Player, transfer: Transfer, my_team: MyTeam,
+  captain_record: CaptainRecord, player: Player, transfer: Transfer, model_team: ModelTeam,
 };

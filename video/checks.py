@@ -3,7 +3,7 @@ import re
 
 from video.facts import known_players
 
-SECTIONS = ["hook", "scorecard", "miss", "captain", "transfers", "differential", "overrule", "outro"]
+SECTIONS = ["hook", "scorecard", "miss", "captain", "transfers", "differential", "doubts", "outro"]
 WORDS_MIN, WORDS_MAX = 930, 1300      # 6-8 minutes at about 155-160 words a minute
 BEAT_MAX = 42                         # one picture for more than about 16 seconds is dead air
 SHORT_MIN, SHORT_MAX = 55, 85         # about 30 seconds
