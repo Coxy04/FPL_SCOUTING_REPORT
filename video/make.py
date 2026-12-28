@@ -132,7 +132,8 @@ def main():
     first = season.year if season.month >= 7 else season.year - 1
     key = f"{first}-{(first + 1) % 100:02d}-gw{facts['gameweek']:02d}"
     ledger = gate.ledger()
-    trial = experiments.assign({k: v for k, v in ledger.items() if k != key})
+    # The launch is a one-off, so it is not part of any test.
+    trial = experiments.assign({k: v for k, v in ledger.items() if k != key}) if facts["episode"] == "weekly" else None
     if args.publish:
         preflight(facts, key)
 
