@@ -16,6 +16,7 @@ showing correlation, not cause. Your own numbers in TEST_LOG.md outrank everythi
 - The failure is the entertainment. Own the misses plainly and be specific about them.
 - Title: the story first, "FPL GW<n>" last. Aim for 40-60 characters. Statements beat questions and "I was wrong" confessions.
 - Thumbnail text adds to the title and never repeats it. At most 3 words, usually a number clash.
+- At most a third of beats may be headline cards. The first full render was about half text and it dragged; show a chart, card or result instead.
 - Tags: exact player names people misspell, plus the gameweek. They matter little; do not stuff them.
 <!-- RULES END -->
 
