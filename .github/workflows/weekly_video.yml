@@ -1,0 +1,118 @@
+name: Weekly model and video
+
+# Checks every 2 hours whether a video is due (see video/gate.py). Almost every run stops after a few seconds.
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Run even if no video is due
+        type: boolean
+        default: false
+      publish:
+        description: Upload to YouTube (off = draft you can download)
+        type: boolean
+        default: false
+
+concurrency:
+  group: weekly-video
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      due: ${{ steps.gate.outputs.due }}
+      gameweek: ${{ steps.gate.outputs.gameweek }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet requests
+      - id: gate
+        env:
+          FORCE: ${{ inputs.force && '--force' || '' }}
+        run: python3 -m video.gate $FORCE
+
+  video:
+    needs: gate
+    if: needs.gate.outputs.due == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    env:
+      # Scheduled runs publish once you set the repository variable AUTO_PUBLISH to true.
+      PUBLISH: ${{ (github.event_name == 'schedule' && vars.AUTO_PUBLISH == 'true') || inputs.publish == true }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: video/studio/package-lock.json
+      - name: Install
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg espeak-ng
+          python -m venv "$RUNNER_TEMP/model" && "$RUNNER_TEMP/model/bin/pip" install -q -r requirements.txt
+          python -m venv "$RUNNER_TEMP/video" && "$RUNNER_TEMP/video/bin/pip" install -q -r requirements-video.txt
+          npm ci --prefix video/studio --no-fund --no-audit
+          (cd video/studio && npx remotion browser ensure)
+      - name: Test the video code
+        run: '"$RUNNER_TEMP/video/bin/python" -m unittest tests.test_video'
+
+      # Tuning dates and downloaded history are not in git, so carry them between runs.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            fpl_ml_tuning.json
+            understat_cache
+            elite_cache
+            odds_cache
+          key: model-${{ github.run_id }}
+          restore-keys: model-
+      - name: Run the model
+        env:
+          PYTHON: ${{ runner.temp }}/model/bin/python
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: ./run_pipeline.sh
+      - name: Save the predictions before the deadline
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add fpl_ml_tuned.json fpl_ml_accuracy_history.jsonl fpl_ml_team_history.jsonl my_fpl_team_history.jsonl prediction_history docs/index.html
+          git diff --cached --quiet || git commit -m "Refresh dashboard data: $(date -u +%F)"
+          git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME"
+
+      - name: Make the video
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_PRIVACY: ${{ vars.YT_PRIVACY }}
+        run: |
+          if [ "$PUBLISH" = "true" ]; then set -- --publish; else set --; fi
+          "$RUNNER_TEMP/video/bin/python" -m video.make "$@"
+      - name: Record what was published
+        if: always()
+        run: |
+          git add video/TEST_LOG.md video/published.json 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Video published: GW${{ needs.gate.outputs.gameweek }}"
+          for i in 1 2 3; do git pull --rebase --autostash origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && exit 0; sleep 5; done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gw${{ needs.gate.outputs.gameweek }}-video
+          path: |
+            video/out
+            !video/out/*.props.json
+          retention-days: 30

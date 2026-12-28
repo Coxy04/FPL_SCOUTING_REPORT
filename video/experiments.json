@@ -1,0 +1,17 @@
+[
+  {"id": "hook-style", "status": "active", "part": "hook", "question": "Which opening keeps more people watching?",
+   "variants": {
+     "number-clash": "Open with the predicted number, then the real one, in the first sentence.",
+     "consequence": "Open with what following the model would have cost or won you, then reveal the player.",
+     "cold-scene": "Open on the player and the fixture as a mini story with the number held back until the last sentence of the hook."}},
+  {"id": "thumbnail-text", "status": "queued", "part": "thumbnail", "question": "Do words on the thumbnail help or hurt?",
+   "variants": {"numbers-only": "thumbnail A", "numbers-and-words": "thumbnail B"}},
+  {"id": "title-shape", "status": "queued", "part": "title", "question": "Which first title gets more views?",
+   "variants": {
+     "story-first": "titles[0] states what happened last week, then the gameweek.",
+     "advice-first": "titles[0] names this week's captain or transfer advice, then the gameweek."}},
+  {"id": "pace", "status": "queued", "part": "edit", "question": "Do faster cuts hold people?",
+   "variants": {
+     "fast": "Keep every beat between 12 and 22 words.",
+     "steady": "Keep most beats between 25 and 38 words."}}
+]

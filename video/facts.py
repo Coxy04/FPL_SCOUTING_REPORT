@@ -1,0 +1,180 @@
+"""Everything the video is allowed to say, in one dict.
+
+Reads the data baked into docs/index.html, so the video can never disagree with the dashboard, and
+works out every total and difference here in code. The script writer is told to do no arithmetic and
+checks.py rejects any number that is not in this dict.
+"""
+import json
+import math
+import re
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parent.parent
+DASHBOARD = ROOT / "docs" / "index.html"
+VIEWS = Path(__file__).resolve().parent / "my_views.md"
+LONDON = ZoneInfo("Europe/London")
+DIFFERENTIAL_MAX_OWNERSHIP = 10.0
+
+
+def read_dashboard(path=DASHBOARD):
+    html = Path(path).read_text(encoding="utf-8")
+    out = {}
+    for name in ("PLAYERS", "META", "TEAM_HISTORY", "MY_TEAM", "SCORECARD"):
+        marker = f"const {name} = "
+        out[name] = json.JSONDecoder().raw_decode(html[html.index(marker) + len(marker):])[0]
+    return out
+
+
+def read_views(event, path=VIEWS):
+    """The text under '## GW<n>' in my_views.md, or None if I have not written any this week."""
+    if not Path(path).exists():
+        return None
+    text = re.sub(r"<!--.*?-->", "", Path(path).read_text(encoding="utf-8"), flags=re.S)
+    match = re.search(rf"^## GW{event}\b[^\n]*\n(.*?)(?=^## |\Z)", text, flags=re.S | re.M)
+    return (match.group(1).strip() or None) if match else None
+
+
+def r1(x):
+    return None if x is None or (isinstance(x, float) and math.isnan(x)) else round(float(x), 1)
+
+
+def next_week_player(p):
+    chance = p.get("chance_of_playing_next_round")
+    return {
+        "name": p["web_name"], "team": p["team_name"], "position": p["position"],
+        "opponent": p["opponent_name"], "venue": "home" if p["was_home"] else "away",
+        "price": p["now_cost"] / 10, "predicted": r1(p["predicted_points"]),
+        "range_low": r1(p["predicted_points_low"]), "range_high": r1(p["predicted_points_high"]),
+        "chance_of_8_plus_pct": round(100 * (p.get("haul_prob") or 0)),
+        "owned_pct": r1(p["ownership_pct"]), "predicted_next_5": r1(p.get("predicted_points_5gw")),
+        "points_per_game": r1(p.get("season_ppg")),
+        "fpl_flag": None if p.get("status", "a") == "a" else p["status"],
+        "chance_of_playing_pct": None if chance is None or math.isnan(chance) else int(chance),
+    }
+
+
+def build(dashboard=None, views=None):
+    d = dashboard or read_dashboard()
+    meta, mine = d["META"], d["MY_TEAM"]
+    event = meta["next_event"]
+    deadline = datetime.fromisoformat(meta["deadline_time"].replace("Z", "+00:00"))
+    rows = [p for p in d["PLAYERS"] if p["weeks_ahead"] == 1 and not p.get("is_blank")]
+    # A double gameweek gives a player two rows; the first fixture carries the shared fields.
+    by_id = {}
+    for p in rows:
+        if p["id"] in by_id:
+            by_id[p["id"]]["predicted_points"] += p["predicted_points"]
+            by_id[p["id"]]["opponent_name"] += f" and {p['opponent_name']}"
+        else:
+            by_id[p["id"]] = dict(p)
+    ranked = sorted(by_id.values(), key=lambda p: -p["predicted_points"])
+
+    # GW1's pick was made after the event, so it does not count towards an honest running total.
+    scored = [e for e in d["TEAM_HISTORY"] if e.get("actual_total") is not None and not e.get("retrospective")]
+    my_weeks = {h["event"]: h for h in mine["my_history"]}
+    averages = {n: h["average"] for n, h in my_weeks.items()}
+    weeks = [{"gw": e["event"], "predicted": r1(e["predicted_total"]), "actual": e["actual_total"],
+              "average": e.get("game_average") or averages.get(e["event"]),
+              "mine": my_weeks.get(e["event"], {}).get("net")} for e in scored]
+    last = scored[-1]
+    squad = {p["web_name"]: p for p in last["squad"]}
+    players = []
+    for b in last["breakdown"]:
+        p, mult = squad[b["web_name"]], 2 if b["captain"] else 1
+        predicted, actual = p["predicted_points"], b["actual_points"]
+        players.append({
+            "name": b["web_name"], "team": p["team_name"], "position": p["position"],
+            "opponent": p["opponent_name"], "venue": "home" if p["was_home"] else "away",
+            "captain": b["captain"], "predicted": r1(predicted), "actual": actual,
+            "difference": r1(actual - predicted), "difference_counting_armband": r1(mult * (actual - predicted)),
+            "range_low": r1(p.get("predicted_points_low")), "range_high": r1(p.get("predicted_points_high")),
+            "chance_of_8_plus_pct": round(100 * (p.get("haul_prob") or 0)), "owned_pct": r1(p.get("ownership_pct")),
+        })
+    players.sort(key=lambda p: -p["difference_counting_armband"])
+    total = lambda key: sum(w[key] or 0 for w in weeks)
+    my_last = my_weeks.get(last["event"], {})
+
+    pooled = d["SCORECARD"]["pooled"]
+    cap_weeks = d["SCORECARD"]["gameweeks"]
+    last_cap = next((w for w in cap_weeks if w["event"] == last["event"]), None)
+
+    plan, rec = mine.get("recommended_plan"), mine["captain_recommendation"]
+    lookup = lambda pid: next_week_player(by_id[pid]) if pid in by_id else None
+    transfers = {"advice": "hold", "moves": []}
+    if plan and not plan["wait_weeks"]:
+        # Pair sales and purchases by position, as FPL itself does.
+        order = lambda ps: sorted(ps, key=lambda p: (p["position"], p["id"]))
+        transfers = {
+            "advice": "move now", "gain_over_5_gameweeks": r1(plan["net_gain"]), "points_hit": plan["hit_cost"],
+            "moves": [{"out": lookup(o["id"]) or {"name": o["web_name"]}, "in": lookup(i["id"]) or {"name": i["web_name"]}}
+                      for o, i in zip(order(plan["transfers_out"]), order(plan["transfers_in"]))][:3],
+        }
+    elif plan:
+        transfers["advice"] = f"hold for {plan['wait_weeks']} gameweek(s), then move"
+    owned = {p["id"] for p in mine["current_squad"]}
+    diffs = [p for p in ranked if p["ownership_pct"] < DIFFERENTIAL_MAX_OWNERSHIP and p["id"] not in owned
+             and p.get("status") == "a" and p["position"] != "GK"]
+
+    return {
+        "gameweek": event, "last_gameweek": last["event"],
+        "deadline": deadline.astimezone(LONDON).strftime("%A %-d %B, %H:%M UK time"),
+        "deadline_iso": meta["deadline_time"],
+        "last_week": {
+            "model_predicted": r1(last["predicted_total"]), "model_actual": last["actual_total"],
+            "model_difference": r1(last["actual_total"] - last["predicted_total"]),
+            "game_average": last.get("game_average"), "my_real_team": my_last.get("net"),
+            "model_vs_average": last["actual_total"] - last["game_average"] if last.get("game_average") else None,
+            "most_owned_players_team": last.get("template_total"),
+            "players": players, "biggest_hit": players[0], "biggest_miss": players[-1],
+            "captains": None if not last_cap else {
+                "top_prediction": last_cap["model_captain"], "most_owned": last_cap["template_captain"],
+                "best_possible": last_cap["best_captain"]},
+        },
+        "how_the_model_team_works": "The model picks a fresh squad within the 100 million budget every gameweek, with no "
+                                    "transfer limits and no automatic substitutions. My real team has transfer limits.",
+        "running_total": {
+            "weeks": weeks, "weeks_counted": len(weeks), "from_gameweek": weeks[0]["gw"],
+            "not_tracked": [n for n in range(weeks[0]["gw"], last["event"]) if n not in {w["gw"] for w in weeks}],
+            "model_predicted": r1(total("predicted")), "model_actual": total("actual"),
+            "model_shortfall": r1(total("actual") - total("predicted")),
+            "game_average": total("average"), "my_real_team": total("mine"),
+            "model_vs_average": total("actual") - total("average"),
+            "model_vs_my_team": total("actual") - total("mine"),
+            "weeks_model_beat_average": sum(w["actual"] > (w["average"] or 0) for w in weeks),
+        },
+        "captain_record": {
+            "weeks": len(cap_weeks), "model_top_pick_points": pooled["model_captain_pts"],
+            "most_owned_player_points": pooled["template_captain_pts"], "best_possible_points": pooled["best_captain_pts"],
+            "note": "points before doubling",
+        },
+        "captain": {
+            "pick": lookup(rec["chosen_id"]), "raw_model_pick": lookup(rec["model_pick"]["id"]),
+            "gap_between_them": r1(rec["edge"]), "gap_needed_to_follow_model": rec["margin"],
+            "my_rule_overruled_the_model": rec["chosen_id"] != rec["model_pick"]["id"],
+            "top_5": [next_week_player(p) for p in ranked[:5]],
+        },
+        "transfers": transfers, "differential": next_week_player(diffs[0]) if diffs else None,
+        "my_team": {
+            "bank": mine["bank"], "free_transfers": mine["free_transfers"], "season_points": mine["my_history"][-1]["total"],
+            "rank": mine["my_history"][-1]["rank"],
+            "squad": [{**(lookup(p["id"]) or {"name": p["web_name"], "position": p["position"], "predicted": 0}),
+                       "starter": p["is_starter"]} for p in mine["current_squad"]],
+            "sell_warnings": [s["note"] for s in mine.get("sell_signals") or [] if s["level"] == "sell"],
+        },
+        "my_views": views if views is not None else read_views(event),
+    }
+
+
+def known_players(facts):
+    """name -> next-week card, for the player visuals."""
+    out = {}
+    def add(p):
+        if p and p.get("name"):
+            out.setdefault(p["name"], {}).update({k: v for k, v in p.items() if v is not None})
+    for p in facts["captain"]["top_5"] + facts["my_team"]["squad"] + [facts["captain"]["pick"], facts["captain"]["raw_model_pick"], facts["differential"]]:
+        add(p)
+    for m in facts["transfers"]["moves"]:
+        add(m["in"]); add(m["out"])
+    return out

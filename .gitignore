@@ -49,3 +49,7 @@ fpl_ml_elite_upgrade.json
 fpl_ml_underpriced.json
 fpl_ml_displacement.json
 fpl_ml_fwd_spend.json
+
+video/out/
+video/studio/node_modules/
+video/studio/public/audio/

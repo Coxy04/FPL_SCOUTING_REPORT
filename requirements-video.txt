@@ -1,0 +1,6 @@
+anthropic>=2.0
+pydantic
+pillow
+requests
+google-api-python-client
+google-auth

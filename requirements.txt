@@ -1,6 +1,6 @@
 lightgbm
 pandas
-pulp
+pulp<3
 requests
 scikit-learn
-understatapi
+understatapi>=0.7
