@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from video import checks, facts as vf, gate  # noqa: E402
+from video import checks, facts as vf, gate, make  # noqa: E402
 
 DATA = Path(__file__).parent / "data"
 
@@ -45,6 +45,12 @@ class VideoFacts(unittest.TestCase):
         problems = " ".join(checks.check(bad, self.facts, {"https://real.example"}))
         self.assertIn("Nobody", problems)
         self.assertIn("not in the search results", problems)
+
+    def test_tags_use_searchable_names_and_fit(self):
+        tags = make.tags(self.facts, self.script)
+        for t in ("Jackson fpl", "Fernandes fpl", "Muharemovic fpl", "fpl gw16"):
+            self.assertIn(t, tags)
+        self.assertLess(sum(len(t) + 3 for t in tags), 500)
 
     def test_views_are_read_per_gameweek_and_examples_ignored(self):
         with tempfile.TemporaryDirectory() as d:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Linux version of refresh_dashboard.ps1 for the server: test, backtest, retrain, predict, pick, rebuild the
-# dashboard. Same steps, order and failure rules; committing and pushing is left to the caller.
+# dashboard. Same steps and order; committing and pushing is left to the caller.
 # Exit code 2 means a gameweek is in progress and nothing was refreshed.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -25,7 +25,7 @@ then "$PY" tune_model.py --apply; else echo "Tuned within $TUNE_EVERY_DAYS days,
 code=0; "$PY" fpl_ml_model.py || code=$?
 [ "$code" -eq 0 ] || { [ "$code" -eq 2 ] && echo "Gameweek in progress, nothing refreshed."; exit "$code"; }
 "$PY" match_model.py
-"$PY" leagues_model.py
+"$PY" leagues_model.py || echo "::warning::leagues_model.py failed, continuing (other leagues only, not used for FPL)"
 "$PY" player_odds.py || echo "::warning::player_odds.py failed, continuing without market odds"
 "$PY" elite_interest.py || echo "::warning::elite_interest.py failed, continuing without it"
 "$PY" pick_team.py

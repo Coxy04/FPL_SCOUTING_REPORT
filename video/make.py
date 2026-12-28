@@ -49,7 +49,9 @@ def tags(facts, script):
     """Few and specific. Accent-free names are the one thing YouTube says tags help with: misspellings."""
     gw = facts["gameweek"]
     said = " ".join(b["narration"] for _, b in checks.spoken(script))
-    names = [n for n in vf.known_players(facts) if n in said][:8]
+    surname = lambda n: re.sub(r"^([A-Z]\.)+\s?", "", n)    # the data says "N.Jackson"; people search "Jackson"
+    everyone = [p["name"] for p in facts["last_week"]["players"]] + list(vf.known_players(facts))
+    names = [n for n in dict.fromkeys(map(surname, everyone)) if re.search(rf"\b{re.escape(n)}\b", said)][:9]
     plain = lambda s: unicodedata.normalize("NFKD", s.replace("ß", "ss").replace("ø", "o")).encode("ascii", "ignore").decode()
     wanted = [f"fpl gw{gw}", f"fpl gameweek {gw}", "fpl", "fantasy premier league", "fpl captain", "fpl tips", "fpl model",
               *(f"{plain(n)} fpl" for n in names), "model vs reality"]
