@@ -193,7 +193,7 @@ def build(dashboard=None, views=None, start=SERIES_START):
     if not weeks:    # video 1: how it was built, and one line on how testing went
         del facts["last_week"], facts["transfers"]
         facts["how_we_built_it"] = how_we_built_it(meta)
-        facts["testing"] = {**totals(testing), "what_this_is": "private testing before the public scoreboard starts; the model was still being changed"}
+        facts["testing"] = {**totals(testing), "what_this_is": "testing before this series' scoreboard starts (the dashboard was already public, so do not call it private or secret); the model was still being changed"}
         return facts
     facts["running_total"] = {"weeks": weeks, **totals(weeks),
                               "not_tracked": [n for n in range(weeks[0]["gw"], last["event"]) if n not in {w["gw"] for w in weeks}]}

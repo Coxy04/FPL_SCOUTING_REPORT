@@ -551,6 +551,6 @@
   "game_average": 702,
   "model_vs_average": 61,
   "weeks_model_beat_average": 9,
-  "what_this_is": "private testing before the public scoreboard starts; the model was still being changed"
+  "what_this_is": "testing before this series' scoreboard starts (the dashboard was already public, so do not call it private or secret); the model was still being changed"
  }
 }
