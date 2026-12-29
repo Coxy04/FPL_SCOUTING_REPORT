@@ -8,92 +8,46 @@
 <meta property="og:title" content="{{NAME}}: gameweek {{GW}}"><meta property="og:description" content="{{DESCRIPTION}}"><meta property="og:type" content="website">
 {{HEAD}}
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23199e70'/%3E%3Cpath d='M7 23V9l9 9 9-9v14' fill='none' stroke='%23fff' stroke-width='4'/%3E%3C/svg%3E">
-<style>
-@font-face{font-family:Inter;src:url(fonts/Inter-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
-@font-face{font-family:Display;src:url(fonts/InterDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
-@font-face{font-family:Display;src:url(fonts/InterDisplay-Black.woff2) format("woff2");font-weight:900;font-display:swap}
-:root{color-scheme:dark;--bg:#0f1512;--panel:#18211c;--line:#33423a;--ink:#f2f6f2;--ink2:#b7c3ba;--model:#199e70;--pick:#e0a02a;--average:#9085e9;--up:#45c27a;--down:#f0806f}
-*{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 16.5px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,p,ul,ol,figure{margin:0;padding:0}ul,ol{list-style:none}
-h1,h2,h3,.name,b{font-family:Display,Inter,system-ui,sans-serif}
-h1{font-weight:900;font-size:clamp(36px,5.2vw,60px);line-height:1.02;letter-spacing:-.02em;text-wrap:balance}
-h2{font-weight:900;font-size:clamp(29px,3.6vw,42px);line-height:1.06;letter-spacing:-.015em;text-wrap:balance}
-h3{font-weight:700;font-size:20px;line-height:1.25}
-a{color:inherit;text-underline-offset:4px}a:focus-visible{outline:3px solid var(--pick);outline-offset:4px}
-small{font-size:14px;color:var(--ink2)}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-header,section,footer{padding-inline:max(20px,calc((100% - 1200px)/2))}
-header{display:flex;flex-wrap:wrap;gap:4px 26px;align-items:center;padding-block:12px}
-header .name{font-weight:900;font-size:20px;margin-right:auto;text-decoration:none}
-header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}header nav{display:flex;gap:22px}header nav a:hover{text-decoration:underline}
-.watch{background:var(--ink);color:var(--bg);padding:0 18px;border-radius:8px}
-section{padding-block:clamp(52px,7vw,92px)}
-.big{font-size:19px;color:var(--ink2);max-width:62ch}
-#week{padding-block:clamp(18px,3vw,36px) clamp(48px,6vw,80px);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px);align-items:center;background:radial-gradient(70% 60% at 75% 0,#1f3a2d,transparent)}
-#week .big{margin-top:20px}
-dl{margin:30px 0 0;display:grid;gap:14px}dl div{display:grid;grid-template-columns:104px 1fr;gap:12px;border-top:1px solid var(--line);padding-top:12px}dt{color:var(--ink2)}dd{margin:0}
-.turf{border-radius:14px;padding:22px 6px 20px;display:grid;gap:14px;border:2px solid #ffffff2e;background:linear-gradient(#0f151200 55%,#0f151280),repeating-linear-gradient(#1c6b4a 0 12.5%,#19613f 12.5% 25%);position:relative;overflow:hidden}
-.turf::before{content:"";position:absolute;width:44%;aspect-ratio:2;border:2px solid #ffffff2e;border-top:0;left:28%;top:-2px}
-.turf::after{content:"";position:absolute;width:34%;aspect-ratio:1;border:2px solid #ffffff2e;border-radius:50%;left:33%;bottom:-17%}
-.turf ul{display:flex;justify-content:center;position:relative;z-index:1}
-.turf li{align-content:start;flex:0 1 20%;padding-inline:1px;text-align:center;display:grid;justify-items:center;line-height:1.2}
-.turf strong{font-size:clamp(13px,1.3vw,15.5px);margin-top:5px;max-width:100%;}.turf small{font-size:13px;color:#dcebe2}
-.shirt{position:relative;width:clamp(40px,4.4vw,56px)}.shirt svg{display:block;width:100%}
-.s1{fill:#f2f6f2}.s2{fill:#d3ddd6}.s3{fill:#0f1512}.cap .s1{fill:#f0b440}.cap .s2{fill:#d99a24}
-.arm{position:absolute;right:-7px;top:-5px;width:22px;height:22px;border-radius:50%;background:var(--bg);color:#fff;font-size:13px;line-height:22px}
-.pts{margin-top:4px;background:var(--bg);border-radius:6px;padding:2px 9px;font:700 15px/1.4 Display,Inter,sans-serif;font-variant-numeric:tabular-nums}
-figcaption{margin-top:12px;font-size:14.5px;color:var(--ink2)}
-.slab{background:var(--panel)}
-.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px);align-items:start}
-.two>div:first-child>*+*{margin-top:18px}
-aside{border-top:1px solid var(--line);padding-top:18px;color:var(--ink2);max-width:62ch}aside h3{color:var(--ink);margin-bottom:6px}
-.board>*+*{margin-top:26px}.sums{display:flex;flex-wrap:wrap;gap:12px 34px}.sums b{display:block;font-weight:900;font-size:44px;line-height:1;color:var(--ink)}.sums p{color:var(--ink2)}
-.weeks{display:grid;gap:30px}.weeks h3{margin-bottom:10px}
-.bar{display:grid;grid-template-columns:134px 1fr 52px;gap:12px;align-items:center;padding:5px 0}.bar span{color:var(--ink2);font-size:15px}
-.track{height:20px;background:#ffffff0f;border-radius:4px}.track i{display:block;height:100%;border-radius:0 4px 4px 0}
-.bar b,.fore b{font-size:22px;text-align:right;font-variant-numeric:tabular-nums}
-i.model{background:var(--model)}i.actual{background:var(--pick)}i.average{background:var(--average)}.wait b{color:var(--ink2)}
-.wait .track{background:repeating-linear-gradient(135deg,#ffffff1c 0 6px,transparent 6px 12px)}
-.fore{display:grid}.fore li{display:grid;grid-template-columns:minmax(0,190px) 1fr 52px;gap:2px 18px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
-.fore strong,.fore small{display:block}.fore .odds{grid-column:2/4}
-.range{position:relative;height:20px}.range::before{content:"";position:absolute;inset:9px 0;background:#ffffff14}
-.range i{position:absolute;inset-block:4px;background:var(--model);opacity:.55;border-radius:4px}.range u{position:absolute;top:0;width:6px;height:20px;margin-left:-3px;border-radius:3px;background:var(--ink)}
-table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{padding:10px 6px;border-bottom:1px solid var(--line);text-align:right;font-weight:500}th:first-child{text-align:left;padding-left:0}thead th{color:var(--ink2);font-size:14px}.up{color:var(--up)}.down{color:var(--down)}
-#last-week{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px);align-items:start}#last-week .big{margin-top:18px}
-.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin-top:38px}.steps li{border-top:3px solid var(--model);padding-top:16px}.steps p{color:var(--ink2);margin-top:6px}
-.tried{display:grid;grid-template-columns:1fr 1fr;gap:28px clamp(28px,5vw,72px);margin-top:48px}.tried li{padding:11px 0;border-top:1px solid var(--line);color:var(--ink2)}.tried strong{display:block;color:var(--ink)}.tried h3{margin-bottom:10px}
-.green{background:#14523a}.green .big,.green p{color:#e2efe8}#journey h3+p{margin-top:8px}.log li+li{margin-top:22px}
-footer{padding-block:36px 48px;color:var(--ink2);font-size:14.5px;display:grid;gap:8px}footer p{max-width:86ch}
-@media(max-width:860px){#week,.two,#last-week{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:1fr 1fr}#week{gap:30px}}
-@media(max-width:560px){.steps,.tried{grid-template-columns:minmax(0,1fr)}header nav{width:100%;justify-content:space-between;gap:10px;font-size:15px}.pitch{margin-inline:-14px}figcaption{margin-inline:14px}.turf{padding-inline:0;border-radius:10px}.turf li{flex-basis:auto;width:20%;min-width:20%}.turf strong{font-size:12.5px;letter-spacing:-.02em;white-space:nowrap}.turf small{font-size:12px}.bar{grid-template-columns:112px 1fr 46px;gap:10px}.fore li{grid-template-columns:1fr 52px}.fore .range{grid-column:1/3;grid-row:2}.fore .odds{grid-column:1/3}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
-<header><a class="name" href="#week">{{NAME}}</a><nav><a href="#scoreboard">Scoreboard</a><a href="#forecast">Forecast</a><a href="#how">How it works</a></nav>{{YOUTUBE}}</header>
+<body data-name="{{NAME}}">
+<header>
+  <a class="logo" href="#home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#199e70"/><path d="M7 23V9l9 9 9-9v14" fill="none" stroke="#fff" stroke-width="4"/></svg><span>{{NAME}}</span></a>
+  <nav aria-label="Main">
+    <a href="#home" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z"/></svg>Home</a>
+    <a href="#players" data-tab="players"><svg viewBox="0 0 24 24"><path d="M8 4 3 7l2 5 3-1v9h8v-9l3 1 2-5-5-3c-1 2-2 3-4 3S9 6 8 4Z"/></svg>Players</a>
+    <a href="#teams" data-tab="teams"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6Z"/></svg>Teams</a>
+    <a href="#fixtures" data-tab="fixtures"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4ZM4 10h16M8 3v5M16 3v5"/></svg>Fixtures</a>
+    <a href="#model" data-tab="model"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Scoreboard</a>
+  </nav>
+  <button class="search" data-open="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+  {{YOUTUBE}}
+</header>
 <main>
-<section id="week">
-  <div><h1>{{HEADLINE}}</h1>
-  <p class="big">Every gameweek a computer picks a Fantasy Premier League team. We publish it before the deadline, then come back and show what really happened.</p>
-  <dl><div><dt>Gameweek</dt><dd>{{GW}}</dd></div>
-  <div><dt>Captain</dt><dd>{{CAPTAIN}}, {{CAPTAIN_POINTS}} predicted once doubled</dd></div>
-  <div><dt>Picked</dt><dd>{{PICKED}}</dd></div>
-  <div><dt>Deadline</dt><dd id="deadline" data-at="{{DEADLINE_ISO}}">{{DEADLINE}}</dd></div></dl></div>
-  {{PITCH}}
-</section>
-<section id="scoreboard" class="slab two"><div><h2>Predicted against actual</h2>{{TESTING}}</div><div class="board">{{SCOREBOARD}}</div></section>
-{{LAST_WEEK}}
-<section id="forecast" class="two"><div><h2>The five highest forecasts</h2><p class="big">Football is unpredictable, so each player gets a range as well as a number. The white mark is the prediction and the green bar is the likely range. These are the latest forecasts, so they can move after the team is picked.</p>{{DIFFERENTIAL}}</div><ol class="fore">{{FORECAST}}</ol></section>
-<section id="how" class="slab"><h2>How the model picks a team</h2><p class="big" style="margin-top:16px">It has learned from {{ROWS}} player performances from this season and last, and forecasts {{PLAYERS}} players using {{SIGNALS}} signals about each one. It picks a fresh squad every week, with no transfer limits and no automatic substitutions.</p>
+<div data-view="home">
+  <div class="hero"><div><h1 tabindex="-1">{{HEADLINE}}</h1><p class="big">Our model picks a fantasy team every gameweek. We publish it before the deadline, then show you what really happened.</p>
+    <dl class="facts"><div><dt>Captain</dt><dd>{{CAPTAIN}}, {{CAPTAIN_POINTS}} once doubled</dd></div><div><dt>Picked</dt><dd>{{PICKED}}</dd></div><div><dt>Deadline</dt><dd id="deadline" data-at="{{DEADLINE_ISO}}">{{DEADLINE}}</dd></div></dl>
+    <p class="acts"><a class="go" href="#players">Explore players</a><a href="#model">See the scoreboard</a></p></div>
+  {{PITCH}}</div>
+  <div id="lists" class="lists"><p class="empty">Loading stats…</p></div>
+</div>
+<div data-view="players" id="v-players" hidden></div>
+<div data-view="player" id="v-player" hidden></div>
+<div data-view="compare" id="v-compare" hidden></div>
+<div data-view="teams" id="v-teams" hidden></div>
+<div data-view="team" id="v-team" hidden></div>
+<div data-view="fixtures" id="v-fixtures" hidden></div>
+<div data-view="model" hidden><div class="top"><h1 tabindex="-1">Predicted against actual</h1><div class="seg"><a href="#model" aria-current="page">Scoreboard</a><a href="#how">How it works</a></div></div>
+  <div class="cols"><section class="card board">{{SCOREBOARD}}</section><section class="card">{{TESTING}}</section></div>{{LAST_WEEK}}</div>
+<div data-view="how" hidden><div class="top"><h1 tabindex="-1">How the model works</h1><div class="seg"><a href="#model">Scoreboard</a><a href="#how" aria-current="page">How it works</a></div></div>
+  <p class="big">It has learned from {{ROWS}} player performances from this season and last, and forecasts {{PLAYERS}} players using {{SIGNALS}} signals about each one. It picks a fresh squad every week, with no transfer limits and no automatic substitutions.</p>
   <ol class="steps">{{STEPS}}</ol>
-  <div class="tried"><div><h3>Ideas that earned a place</h3><ul>{{KEPT}}</ul></div><div><h3>Ideas we dropped</h3><ul>{{DROPPED}}</ul></div></div></section>
-<section id="journey" class="green two"><div><h2>Building towards {{NEXT_SEASON}}</h2><p class="big">The rest of this season is our proof of concept. We score every prediction in public, find where the model goes wrong and improve it, so it is ready for the first gameweek of next season.</p></div><div><h3>What we have changed</h3>{{JOURNEY}}</div></section>
+  <div class="cols"><section class="card"><h2>Ideas that earned a place</h2><ul class="tried">{{KEPT}}</ul></section><section class="card"><h2>Ideas we dropped</h2><ul class="tried">{{DROPPED}}</ul></section></div>
+  <section class="card green"><h2>Building towards {{NEXT_SEASON}}</h2><p>The rest of this season is our proof of concept. We score every prediction in public, find where the model goes wrong and improve it, so it is ready for the first gameweek of next season.</p><h3>What we have changed</h3>{{JOURNEY}}</section></div>
 </main>
-<footer><p>{{NAME}} is an independent fan project. It is not affiliated with or endorsed by the Premier League, Fantasy Premier League or any club.</p><p>Predictions are estimates and can be wrong. They are for fantasy football, and are not betting advice.</p><p>This page sets no cookies and does not track you.</p>{{CONTACT}}</footer>
-<script>
-{const d=document.getElementById("deadline");if(Date.now()>Date.parse(d.dataset.at))d.textContent="Passed. The score goes up once the points are final."}
-</script>
+<footer><p>{{NAME}} is an independent fan project, not affiliated with or endorsed by the Premier League, Fantasy Premier League or any club. Player stats come from Fantasy Premier League.</p><p>Forecasts are estimates and can be wrong. They are for fantasy football, not betting advice. No cookies and no tracking: your filters are remembered only on your device.</p>{{CONTACT}}</footer>
+<div id="tray" hidden></div>
+<dialog id="find" aria-label="Search players and teams"><input id="s-in" type="search" placeholder="Search players and teams" autocomplete="off" aria-label="Search players and teams"><ul id="s-out" class="list"></ul></dialog>
+<script src="app.js"></script>
 </body>
 </html>

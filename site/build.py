@@ -1,6 +1,8 @@
 """Builds the public website: the model's team against what actually happened.
 
 Usage: python site/build.py [output folder]      (default site/dist, which is git-ignored)
+Writes the page shell plus data.json and matches.json (site/stats.py), which app.js turns into the screens.
+To look at it locally: python -m http.server -d site/dist
 Reads the dashboard through video/facts.py, so the site, the videos and the scoreboard always agree, and nothing
 about anyone's personal team is ever read into it. The output is plain files that any web host can serve.
 Fill in site/config.json once there is a domain; links and search-engine files appear when their value is set.
@@ -15,6 +17,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+import stats  # noqa: E402
 from video import facts as vf  # noqa: E402
 
 ROWS = ["GK", "DEF", "MID", "FWD"]
@@ -46,8 +50,8 @@ def pitch(squad):
     def card(p):
         badge = '<b class="arm" title="Captain">C</b>' if p["captain"] else ""
         label = ", captain, points doubled" if p["captain"] else ""
-        return (f'<li{" class=cap" if p["captain"] else ""}><span class="shirt">{SHIRT}{badge}</span><strong>{e(p["name"])}</strong>'
-                f'<small>{fixture(p)}</small><span class="pts">{p1(p["predicted"])}<span class="sr"> points predicted{label}</span></span></li>')
+        return (f'<li{" class=cap" if p["captain"] else ""}><a href="#player-{p["id"]}" data-id="{p["id"]}"><span class="shirt">{SHIRT}{badge}</span><strong>{e(p["name"])}</strong>'
+                f'<small>{fixture(p)}</small><span class="pts">{p1(p["predicted"])}<span class="sr"> points predicted{label}</span></span></a></li>')
     starters = [p for p in squad if p["starter"]]
     lines = "".join(f'<ul>{"".join(card(p) for p in starters if p["position"] == pos)}</ul>' for pos in ROWS)
     bench = ", ".join(f'{e(p["name"])} {p1(p["predicted"])}' for p in squad if not p["starter"])
@@ -89,7 +93,7 @@ def testing(d, start):
         return ""
     t = vf.totals(weeks)
     gap = t["actual_minus_predicted"]
-    return (f'<aside><h3>Before the count started</h3><p>We tested on {t["weeks_counted"]} gameweeks while still changing the model. It scored '
+    return (f'<aside><h2>Before the count started</h2><p>We tested on {t["weeks_counted"]} gameweeks while still changing the model. It scored '
             f'{n(t["model_actual"])} against {n(t["game_average"])} for the average manager, and beat them in {t["weeks_model_beat_average"]} of those weeks. '
             f'It also predicted {n(t["model_predicted"])}, so it was {n(abs(gap))} points too {"optimistic" if gap < 0 else "cautious"}. '
             f'Closing that gap is what this season is for.</p></aside>')
@@ -99,26 +103,12 @@ def last_week(f):
     w = f.get("last_week")
     if not w:
         return ""
-    rows = "".join(f'<tr><th scope="row">{e(p["name"])}{" (C)" if p["captain"] else ""}</th><td>{n(p["predicted"])}</td><td>{n(p["actual"])}</td>'
+    rows = "".join(f'<tr><th scope="row" class="name">{e(p["name"])}{" (C)" if p["captain"] else ""}</th><td>{n(p["predicted"])}</td><td>{n(p["actual"])}</td>'
                    f'<td class="{"up" if p["difference"] >= 0 else "down"}">{signed(p["difference"])}</td></tr>' for p in w["players"])
-    return (f'<section id="last-week"><div><h2>Gameweek {f["last_gameweek"]}, player by player</h2><p class="big">Predicted {n(w["model_predicted"])}, '
+    return (f'<section id="last-week" class="card"><h2>Gameweek {f["last_gameweek"]}, player by player</h2><p class="big">Predicted {n(w["model_predicted"])}, '
             f'scored {n(w["model_actual"])}. The best surprise was {e(w["biggest_hit"]["name"])}; the biggest miss was {e(w["biggest_miss"]["name"])}. '
-            f'The captain’s points are shown before doubling.</p></div><table><thead><tr><th>Player</th><th>Predicted</th><th>Actual</th><th>Gap</th></tr></thead>'
+            f'The captain’s points are shown before doubling.</p><table class="grid tight"><thead><tr><th class="name">Player</th><th>Predicted</th><th>Actual</th><th>Gap</th></tr></thead>'
             f'<tbody>{rows}</tbody></table></section>')
-
-
-def forecast(f):
-    top = f["captain"]["top_5"]
-    scale = max(p["range_high"] for p in top) * 1.03
-    at = lambda x: f"{100 * max(x, 0) / scale:.1f}%"
-    rows = "".join(
-        f'<li><div><strong>{e(p["name"])}</strong><small>{e(p["team"])}, {fixture(p)}</small></div>'
-        f'<div class="range"><i style="left:{at(p["range_low"])};right:{100 - float(at(p["range_high"])[:-1]):.1f}%"></i><u style="left:{at(p["predicted"])}"></u></div>'
-        f'<b>{p1(p["predicted"])}</b><small class="odds">{p["chance_of_8_plus_pct"]}% chance of 8 or more</small></li>' for p in top)
-    d = f["differential"]
-    pick = (f'<aside><h3>One fewer people own: {e(d["name"])}</h3><p>{e(d["team"])}, {fixture(d)}. Predicted {n(d["predicted"])} points and owned by '
-            f'{n(d["owned_pct"])}% of managers{", and in the model’s team" if d["in_model_team"] else ""}.</p></aside>') if d else ""
-    return rows, pick
 
 
 def journey(f):
@@ -137,12 +127,11 @@ def render(dashboard, config, start=vf.SERIES_START):
     team, gw = f["model_team"], f["gameweek"]
     # The pitch shows the predictions locked in when the team was picked: a later refresh moves the forecasts, not the record.
     entry = next(t for t in dashboard["TEAM_HISTORY"] if t["event"] == gw)
-    locked = {(p["web_name"], p["position"]): p["predicted_points"] for p in entry["squad"]}
+    locked = {(p["web_name"], p["position"]): p for p in entry["squad"]}
     for p in team["squad"]:
-        p["predicted"] = locked[p["name"], p["position"]]
+        p["id"], p["predicted"] = (locked[p["name"], p["position"]][k] for k in ("id", "predicted_points"))
     captain = next(p for p in team["squad"] if p["captain"])
     picked = datetime.fromisoformat(entry["picked_at"]).astimezone(vf.LONDON).strftime("%-d %B at %H:%M")
-    rows, pick = forecast(f)
     description = f"A machine-learning model picks a Fantasy Premier League team every gameweek. We publish its prediction before the deadline, then the real score. Gameweek {gw}: {n(team['predicted_total'])} points predicted."
     url = config["url"].rstrip("/")
     values = {
@@ -150,7 +139,7 @@ def render(dashboard, config, start=vf.SERIES_START):
         "HEADLINE": f'The model says {n(team["predicted_total"])} points this week',
         "CAPTAIN": e(captain["name"]), "CAPTAIN_POINTS": n(2 * captain["predicted"]), "DEADLINE": f["deadline"], "DEADLINE_ISO": f["deadline_iso"], "PICKED": picked,
         "PITCH": pitch(team["squad"]), "SCOREBOARD": scoreboard(f), "TESTING": testing(dashboard, start), "LAST_WEEK": last_week(f),
-        "FORECAST": rows, "DIFFERENTIAL": pick, "JOURNEY": journey(f), "NEXT_SEASON": e(config["next_season"]),
+        "JOURNEY": journey(f), "NEXT_SEASON": e(config["next_season"]),
         "STEPS": "".join(f'<li><h3>{e(s["name"])}</h3><p>{e(s["what"])}.</p></li>' for s in built["steps"]),
         "ROWS": f'{built["past_performances_learned_from"]:,}', "PLAYERS": built["players_forecast"], "SIGNALS": built["signals_per_player"],
         "KEPT": "".join(f'<li><strong>{e(x["idea"])}</strong> {upper(x["detail"])}.</li>' for x in built["experiments"] if x["kept"]),
@@ -163,9 +152,20 @@ def render(dashboard, config, start=vf.SERIES_START):
     return page, url
 
 
-def main(out):
-    page, url = render(vf.read_dashboard(), json.loads((HERE / "config.json").read_text(encoding="utf-8")))
+def read_matches(path=vf.DASHBOARD):
+    html, marker = Path(path).read_text(encoding="utf-8"), "const MATCHES = "
+    return json.JSONDecoder().raw_decode(html[html.index(marker) + len(marker):])[0]
+
+
+def main(out, raw=None):
+    dashboard = {**vf.read_dashboard(), "MATCHES": read_matches()}
+    page, url = render(dashboard, json.loads((HERE / "config.json").read_text(encoding="utf-8")))
+    data, matches = stats.build(raw or stats.fetch(), dashboard)
     out.mkdir(parents=True, exist_ok=True)
+    (out / "data.json").write_text(stats.dumps(data), encoding="utf-8")
+    (out / "matches.json").write_text(stats.dumps(matches), encoding="utf-8")
+    for name in ("app.js", "style.css"):
+        shutil.copy(HERE / name, out / name)
     (out / "index.html").write_text(page, encoding="utf-8")
     shutil.copytree(HERE / "fonts", out / "fonts", dirs_exist_ok=True)
     if url:
