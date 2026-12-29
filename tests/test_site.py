@@ -43,6 +43,13 @@ class Site(unittest.TestCase):
         row = dict(zip(self.matches["columns"], self.matches["players"]["1"][0]))
         self.assertEqual((row["opp"], row["home"], row["gf"], row["ga"], row["pts"], row["xg"]), (1, 0, 2, 1, 9, 0.5))
 
+    def test_every_club_has_its_own_shirt(self):
+        source = (ROOT / "site" / "app.js").read_text(encoding="utf-8")
+        kits = dict(re.findall(r'\b([A-Z]{3}): \[([^\]]+)\]', source[source.index("const KIT"):source.index("const PATTERN")]))
+        clubs = {f[k] for f in site.read_matches()["fixtures"] for k in ("home_short", "away_short")}
+        self.assertEqual(clubs - set(kits), set(), "clubs with no shirt")
+        self.assertEqual(len(set(kits.values())), len(kits), "two clubs share a shirt")
+
     def test_stats_files_are_plain_json_with_five_forecasts(self):
         text = site.stats.dumps(self.data)    # allow_nan=False, so this raises on NaN
         self.assertEqual(json.loads(text)["columns"], self.data["columns"])

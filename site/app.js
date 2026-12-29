@@ -7,11 +7,19 @@ const fx = (x, dp = 1) => x == null || Number.isNaN(x) ? "–" : x.toFixed(dp).r
 const plus = (x, dp = 1) => (x > 0 ? "+" : "") + fx(x, dp);
 const big = x => Math.abs(x) >= 1e6 ? fx(x / 1e6, 2) + "m" : Math.abs(x) >= 1e3 ? fx(x / 1e3, 0) + "k" : fx(x, 0);
 const SERIES = ["#199e70", "#c98500", "#3987e5", "#d55181"];   // checked for colour-blind separation, in this order
-// Plain club colours: body, sleeves. No crests or kit designs.
-const KIT = {ARS:["#d92332","#fff"],AVL:["#7b1f45","#9cc5ea"],BOU:["#c8202f","#55595a"],BRE:["#d92332","#fff"],BHA:["#1c5fc4","#fff"],CHE:["#1f4bb5","#1f4bb5"],COV:["#7cc0ec","#7cc0ec"],CRY:["#1f55b5","#c8202f"],EVE:["#22479f","#22479f"],FUL:["#f4f4f4","#55595a"],HUL:["#eb9a1e","#55595a"],IPS:["#2456b8","#fff"],LEE:["#f4f4f4","#f4f4f4"],LIV:["#c81d2c","#c81d2c"],MCI:["#84bfe8","#84bfe8"],MUN:["#cf2027","#cf2027"],NEW:["#f0f0f0","#55595a"],NFO:["#cf2030","#cf2030"],TOT:["#f4f4f4","#3d4a8c"],SUN:["#d8232f","#f4f4f4"]};
+// Generic shirts in club colours, no crests or real kit designs: body, sleeves, then a pattern and its colour.
+// Every club must look different at a glance; tests/test_site.py fails if two match.
+const KIT = {
+  ARS: ["#e0202f", "#ffffff"], AVL: ["#7b1f45", "#9cc5ea"], BOU: ["#d3202c", "#4b5054", "stripes", "#4b5054"], BRE: ["#e0202f", "#4b5054", "stripes", "#ffffff"],
+  BHA: ["#1f6fd6", "#1f6fd6", "stripes", "#ffffff"], CHE: ["#2450c8", "#2450c8"], COV: ["#6fbdf0", "#6fbdf0", "stripes", "#ffffff"], CRY: ["#1f55b5", "#1f55b5", "stripes", "#d3202c"],
+  EVE: ["#1d3f9e", "#1d3f9e", "sash", "#ffffff"], FUL: ["#f4f4f4", "#f4f4f4", "sash", "#4b5054"], HUL: ["#f0a021", "#4b5054", "stripes", "#4b5054"], IPS: ["#2450c8", "#ffffff"],
+  LEE: ["#f4f4f4", "#ffcb1f"], LIV: ["#c4162a", "#c4162a"], MCI: ["#7fc0ee", "#ffffff"], MUN: ["#d3202c", "#4b5054"], NEW: ["#f4f4f4", "#4b5054", "stripes", "#4b5054"],
+  NFO: ["#d3202c", "#d3202c", "hoop", "#ffffff"], TOT: ["#f4f4f4", "#2f3f8f"], SUN: ["#e0202f", "#e0202f", "stripes", "#ffffff"],
+};
+const PATTERN = {stripes: "M14.5 6H18V40H14.5ZM22.2 9H25.8V40H22.2ZM30 6H33.5V40H30Z", sash: "M12 11V20L36 38V29Z", hoop: "M12 17H36V25H12Z"};
 let D, T, P = [], byId = new Map(), LOG, C = {};
 
-const shirt = (t, cls = "") => { const [b, s] = KIT[T[t].short] || ["#ccc", "#999"]; return `<svg class="kit ${cls}" viewBox="0 0 48 42" aria-hidden="true"><path fill="${s}" stroke="#ffffff52" d="M15 2 2 9l5 11 6-3V9ZM33 2l13 7-5 11-6-3V9Z"/><path fill="${b}" d="M15 2 12 10v30h24V10L33 2c-2 4-5 6-9 6s-7-2-9-6Z"/><path fill="#0003" d="M24 8c4 0 7-2 9-6l3 8v30H24Z"/></svg>`; };
+const shirt = (t, cls = "") => { const [b, s, pat, c] = KIT[T[t].short] || ["#ccc", "#999"]; return `<svg class="kit ${cls}" viewBox="0 0 48 42" aria-hidden="true"><path fill="${s}" stroke="#ffffff52" d="M15 2 2 9l5 11 6-3V9ZM33 2l13 7-5 11-6-3V9Z"/><path fill="${b}" d="M15 2 12 10v30h24V10L33 2c-2 4-5 6-9 6s-7-2-9-6Z"/>${pat ? `<path fill="${c}" d="${PATTERN[pat]}"/>` : ""}<path fill="#0002" d="M24 8c4 0 7-2 9-6l3 8v30H24Z"/></svg>`; };
 const flag = p => p.status === "a" ? "" : `<i class="flag ${p.status === "d" ? "doubt" : "out"}" title="${esc(p.news || "Unavailable")}"><span class="sr">${esc(p.news || "Unavailable")}</span></i>`;
 const pname = p => `<a href="#player-${p.id}">${esc(p.name)}</a>${flag(p)}`;
 const vs = (opp, home) => `${T[opp]?.short ?? "–"} <small>${home ? "H" : "A"}</small>`;   // opponent and venue
