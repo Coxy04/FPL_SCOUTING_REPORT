@@ -19,7 +19,7 @@
   {"idea": "Points per game history", "kept": true, "detail": "our review found it was the best single guide to the next 5 gameweeks", "evidence": "FUNDAMENTAL_REVIEW_GW8.md, ablation_ppg_features.py"},
   {"idea": "What managers are buying", "kept": true, "detail": "last week's transfers and ownership now feed the forecast", "evidence": "ablation_flow_features.py"},
   {"idea": "A bench that plays", "kept": true, "detail": "worth 149 extra points over 80 replayed gameweeks", "evidence": "bench_weight_replay.py"},
-  {"idea": "Bookmakers' odds", "kept": false, "detail": "made the forecast rank players slightly worse, in every version we tried", "evidence": "ablation_odds.py"},
+  {"idea": "Bookmakers' match odds", "kept": false, "detail": "made the forecast rank players slightly worse, in every version we tried", "evidence": "ablation_odds.py"},
   {"idea": "League position", "kept": false, "detail": "no gain once recent team form was already in", "evidence": "ablation_club_features.py"},
   {"idea": "Forcing money into forwards", "kept": false, "detail": "did not beat letting the optimiser choose, over 2 past seasons", "evidence": "fwd_spend_replay.py"}
  ],
