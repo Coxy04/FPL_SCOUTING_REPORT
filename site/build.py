@@ -87,7 +87,7 @@ def scoreboard(f):
         t = f["running_total"]
         played = f'{t["weeks_counted"]} gameweek{"" if t["weeks_counted"] == 1 else "s"} counted'
         head = (f'<div class="sums"><p><b>{n(t["model_predicted"])}</b>predicted</p><p><b>{n(t["model_actual"])}</b>actually scored</p>'
-                f'<p><b>{n(t["game_average"])}</b>average manager</p></div><p>{played}. The model has beaten the average manager in '
+                f'<p><b>{n(t["game_average"])}</b>average manager</p></div><p>{played}. The algorithm has beaten the average manager in '
                 f'{t["weeks_model_beat_average"]} of {t["weeks_counted"]}.</p>')
     else:
         head = f'<p class="big">The count starts at zero in gameweek {f["series_starts_at_gameweek"]}. We only add a score once Fantasy Premier League has finished checking the points.</p>'
@@ -118,7 +118,7 @@ def testing(d, start):
         return ""
     t = vf.totals(weeks)
     gap = t["actual_minus_predicted"]
-    return (f'<aside><h2>Before the count started</h2><p>We tested on {t["weeks_counted"]} gameweeks while still changing the model. It scored '
+    return (f'<aside><h2>Before the count started</h2><p>We tested on {t["weeks_counted"]} gameweeks while still changing the algorithm. It scored '
             f'{n(t["model_actual"])} against {n(t["game_average"])} for the average manager, and beat them in {t["weeks_model_beat_average"]} of those weeks. '
             f'It also predicted {n(t["model_predicted"])}, so it was {n(abs(gap))} points too {"optimistic" if gap < 0 else "cautious"}. '
             f'Closing that gap is what this season is for.</p></aside>')
@@ -140,7 +140,7 @@ def journey(f):
     text = re.sub(r"<!--.*?-->", "", vf.ADJUSTMENTS.read_text(encoding="utf-8"), flags=re.S)
     found = re.findall(r"^## GW(\d+)\b[^\n]*\n(.*?)(?=^## |\Z)", text, flags=re.S | re.M)
     if not found:
-        return '<p>No changes since the count began. When we change the model, the change, the reason and the test behind it go here.</p>'
+        return '<p>No changes since the count began. When we change the algorithm, the change, the reason and the test behind it go here.</p>'
     return "<ol class=log>" + "".join(
         f'<li><h3>Gameweek {gw}</h3>{"".join(f"<p>{e(line.strip())}</p>" for line in body.splitlines() if line.strip())}</li>'
         for gw, body in sorted(found, key=lambda x: -int(x[0]))) + "</ol>"
@@ -156,7 +156,7 @@ def render(dashboard, config, start=vf.SERIES_START):
     for p in team["squad"]:
         p["id"], p["predicted"] = (locked[p["name"], p["position"]][k] for k in ("id", "predicted_points"))
         p["price"] = locked[p["name"], p["position"]]["now_cost"] / 10
-    description = f"Fantasy Premier League picks from a machine-learning model: captain, best players in every position and a full team each gameweek, plus the stats to make your own choices."
+    description = f"Fantasy Premier League picks from a machine-learning algorithm: captain, best players in every position and a full team each gameweek, plus the stats to make your own choices."
     url = config["url"].rstrip("/")
     values = {
         "NAME": e(config["name"]), "DESCRIPTION": e(description), "GW": gw, "TOTAL": n(team["predicted_total"]), "PROOF": proof(f, dashboard, start),

@@ -28,8 +28,8 @@
 <div data-view="home">
   <div class="hero">
     <div class="sky" aria-hidden="true"><i class="crowd"></i><i class="lamp"></i><i class="lamp r"></i></div>
-    <h1 tabindex="-1">Let the model pick your team</h1>
-    <p class="big">{{NAME}} forecasts every Fantasy Premier League player, every gameweek. Follow its picks, or use the same data to make your own.</p>
+    <h1 tabindex="-1">Let the algorithm pick your team</h1>
+    <p class="big">It forecasts every Fantasy Premier League player, every gameweek. Follow its picks, or use the data to make your own.</p>
     <p class="ways"><a class="go" href="#picks">See the picks</a><a class="go alt" href="#players">Explore the data</a></p>
     <p class="plate"><b>Gameweek {{GW}} team</b> {{TOTAL}} points predicted</p>
     <div class="stage"><svg class="grass" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"><path fill="#1a6b48" d="M170 0H830L840 28H160Z"/><path fill="#1f7a53" d="M160 28H840L851 61H149Z"/><path fill="#1a6b48" d="M149 61H851L864 101H136Z"/><path fill="#1f7a53" d="M136 101H864L880 148H120Z"/><path fill="#1a6b48" d="M120 148H880L900 206H100Z"/><path fill="#1f7a53" d="M100 206H900L925 279H75Z"/><path fill="#1a6b48" d="M75 279H925L957 373H43Z"/><path fill="#1f7a53" d="M43 373H957L1000 500H0Z"/><path d="M179 3L821 3L985 500M179 3L15 500M302 0L285 83L715 83L698 0M408 0L405 27L595 27L592 0" fill="none" stroke="#ffffff66" stroke-width="2" vector-effect="non-scaling-stroke"/><ellipse cx="500" cy="500" rx="150" ry="62" fill="none" stroke="#ffffff66" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>{{PITCH}}</div>
@@ -39,7 +39,7 @@
 </div>
 <div data-view="picks" hidden><div class="top"><h1 tabindex="-1">Gameweek {{GW}} picks</h1><p>Deadline: {{DEADLINE}}</p></div>
   <div id="k-live"><p class="empty">Loading stats…</p></div>
-  <section class="card"><h2>The model’s full squad</h2><p class="soft">The model picks a fresh squad every week, so copying all of it takes a wildcard or free hit. With one or two transfers to use, start from the captain and the best picks above. These are the forecasts from when the squad was picked.</p>{{SQUAD}}</section></div>
+  <section class="card"><h2>The algorithm’s full squad</h2><p class="soft">The algorithm picks a fresh squad every week, so copying all of it takes a wildcard or free hit. With one or two transfers to use, start from the captain and the best picks above. These are the forecasts from when the squad was picked.</p>{{SQUAD}}</section></div>
 <div data-view="players" id="v-players" hidden></div>
 <div data-view="player" id="v-player" hidden></div>
 <div data-view="compare" id="v-compare" hidden></div>
@@ -48,11 +48,11 @@
 <div data-view="fixtures" id="v-fixtures" hidden></div>
 <div data-view="model" hidden><div class="top"><h1 tabindex="-1">How the picks turned out</h1><div class="seg"><a href="#model" aria-current="page">Results</a><a href="#how">How it works</a></div></div>
   <div class="cols"><section class="card board">{{SCOREBOARD}}</section><section class="card">{{TESTING}}</section></div>{{LAST_WEEK}}</div>
-<div data-view="how" hidden><div class="top"><h1 tabindex="-1">How the model works</h1><div class="seg"><a href="#model">Results</a><a href="#how" aria-current="page">How it works</a></div></div>
+<div data-view="how" hidden><div class="top"><h1 tabindex="-1">How the algorithm works</h1><div class="seg"><a href="#model">Results</a><a href="#how" aria-current="page">How it works</a></div></div>
   <p class="big">It has learned from {{ROWS}} player performances from this season and last, and forecasts {{PLAYERS}} players using {{SIGNALS}} signals about each one. It picks a fresh squad every week, with no transfer limits and no automatic substitutions.</p>
   <ol class="steps">{{STEPS}}</ol>
   <div class="cols"><section class="card"><h2>Ideas that earned a place</h2><ul class="tried">{{KEPT}}</ul></section><section class="card"><h2>Ideas we dropped</h2><ul class="tried">{{DROPPED}}</ul></section></div>
-  <section class="card green"><h2>Building towards {{NEXT_SEASON}}</h2><p>The rest of this season is our proof of concept. We score every prediction in public, find where the model goes wrong and improve it, so it is ready for the first gameweek of next season.</p><h3>What we have changed</h3>{{JOURNEY}}</section></div>
+  <section class="card green"><h2>Building towards {{NEXT_SEASON}}</h2><p>The rest of this season is our proof of concept. We score every prediction in public, find where the algorithm goes wrong and improve it, so it is ready for the first gameweek of next season.</p><h3>What we have changed</h3>{{JOURNEY}}</section></div>
 </main>
 <footer><p>{{NAME}} is an independent fan project, not affiliated with or endorsed by the Premier League, Fantasy Premier League or any club. Player stats come from Fantasy Premier League.</p><p>Forecasts are estimates and can be wrong. They are for fantasy football, not betting advice. No cookies and no tracking: your filters are remembered only on your device.</p>{{CONTACT}}</footer>
 <div id="tray" hidden></div>

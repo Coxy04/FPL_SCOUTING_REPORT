@@ -43,7 +43,7 @@ const stat = (p, key, st, per) => { const m = COLS[key], s = st.get(p.id); retur
 
 // key: label, long name, decimals, rate (can be shown per 90), low (lower is better), get
 const COLS = {
-  f1: {l: "Next GW", t: "Points the model predicts next gameweek", dp: 1, get: next1, hot: 1}, f5: {l: "Next 5", t: "Points the model predicts over the next 5 gameweeks", dp: 1, get: next5, hot: 1},
+  f1: {l: "Next GW", t: "Points the algorithm predicts next gameweek", dp: 1, get: next1, hot: 1}, f5: {l: "Next 5", t: "Points the algorithm predicts over the next 5 gameweeks", dp: 1, get: next5, hot: 1},
   haul: {l: "8+ chance", t: "Chance of 8 or more points next gameweek", dp: 0, pct: 1, get: p => (p.haul || 0) * 100, hot: 1}, fv: {l: "Next 5 / £m", t: "Predicted points over 5 gameweeks for each £1m", dp: 2, get: p => next5(p) / p.price, hot: 1},
   price: {l: "Price", t: "Price in £m", dp: 1, get: p => p.price}, own: {l: "Owned", t: "Owned by, % of managers", dp: 1, pct: 1, get: p => p.own},
   pts: {l: "Points", t: "Fantasy points", dp: 0, rate: 1, hot: 1}, ppg: {l: "Pts/game", t: "Points per appearance", dp: 1, hot: 1}, val: {l: "Pts/£m", t: "Points for each £1m of price", dp: 1, hot: 1},
@@ -116,7 +116,7 @@ function bars(p) {
   const past = [...Array(D.last)].map((_, i) => { const rs = log.filter(r => r[C.gw] === i + 1); return {gw: i + 1, v: rs.length ? rs.reduce((s, r) => s + val(r), 0) : null, tip: rs.length ? rs.map(r => `${T[r[C.opp]].name} ${r[C.home] ? "home" : "away"}, ${r[C.gf]}–${r[C.ga]}`).join("; ") : "Did not play"}; });
   const ahead = metric === "pts" ? p.next.map(f => ({gw: f[0], v: f[3], next: 1, tip: `${T[f[1]]?.name} ${f[2] ? "home" : "away"}. Likely range ${fx(f[4])} to ${fx(f[5])}`})) : [];
   const all = [...past, ...ahead], top = Math.max(metric === "min" ? 90 : 1, ...all.map(x => x.v || 0));
-  return `<p class="read" id="read" aria-live="polite">${metric === "pts" ? "Solid bars are points scored; outlined bars are the model's forecast." : `${METRICS[metric][0]} in each gameweek.`} Point to or tap a bar for detail.</p>
+  return `<p class="read" id="read" aria-live="polite">${metric === "pts" ? "Solid bars are points scored; outlined bars are the algorithm's forecast." : `${METRICS[metric][0]} in each gameweek.`} Point to or tap a bar for detail.</p>
   <div class="bars">${all.map(x => `<button class="${x.next ? "next" : ""}${x.v == null ? " none" : ""}" data-tip="Gameweek ${x.gw}: ${x.v == null ? "" : fx(x.v, x.next ? 1 : dp) + (metric === "pts" ? (x.next ? " predicted. " : " points. ") : `, ${METRICS[metric][0].toLowerCase()}. `)}${esc(x.tip)}"><b>${x.v == null ? "" : fx(x.v, x.next ? 1 : dp)}</b><i style="height:${100 * Math.max(0, x.v || 0) / top}%"></i><span>${x.gw}</span></button>`).join("")}</div>`;
 }
 function player(id) {
@@ -129,7 +129,7 @@ function player(id) {
   <dl class="keys">${key.map(([a, b, c]) => `<div><dt>${a}</dt><dd><b>${b}</b><small>${c}</small></dd></div>`).join("")}</dl>
   <section class="card"><div class="row"><h2>Gameweek by gameweek</h2>${seg("metric", Object.entries(METRICS).map(([k, v]) => [k, v[0]]), metric)}</div><div id="chart">${bars(p)}</div></section>
   <div class="cols"><section class="card"><h2>Against other ${POSN[p.pos]}</h2>${s.min < 450 ? `<p class="soft">He has played ${s.min} minutes. We compare players once they reach 450.</p>` : `<ul class="pc">${PROFILE[p.pos].map(k => { const r = rank(p, k); return `<li><span>${COLS[k].l}</span><div><i style="width:${r.pc}%"></i></div><b>${fx(r.v, 2)}</b><small>better than ${r.pc}%</small></li>`; }).join("")}</ul><p class="soft">All per 90 minutes, against the ${rank(p, "pts").n} ${POSN[p.pos]} with 450 minutes or more.</p>`}${jobs.length ? `<p>${jobs.join(". ")}.</p>` : ""}</section>
-  <section class="card"><h2>Why the model says ${fx(next1(p))}</h2>${p.why.length ? `<ul class="why">${p.why.map(([n, v]) => { const w = 50 * Math.abs(v) / Math.max(...p.why.map(x => Math.abs(x[1]))); return `<li><span>${esc(n)}</span><div><i class="${v < 0 ? "neg" : ""}" style="${v < 0 ? "right" : "left"}:50%;width:${w}%"></i></div><b>${plus(v)}</b></li>`; }).join("")}</ul><p class="soft">The five biggest pushes, in points, up or down from a typical ${POSN[p.pos].slice(0, -1)}. Other signals make up the rest.</p>` : `<p class="soft">No forecast this week.</p>`}</section></div>
+  <section class="card"><h2>Why the algorithm says ${fx(next1(p))}</h2>${p.why.length ? `<ul class="why">${p.why.map(([n, v]) => { const w = 50 * Math.abs(v) / Math.max(...p.why.map(x => Math.abs(x[1]))); return `<li><span>${esc(n)}</span><div><i class="${v < 0 ? "neg" : ""}" style="${v < 0 ? "right" : "left"}:50%;width:${w}%"></i></div><b>${plus(v)}</b></li>`; }).join("")}</ul><p class="soft">The five biggest pushes, in points, up or down from a typical ${POSN[p.pos].slice(0, -1)}. Other signals make up the rest.</p>` : `<p class="soft">No forecast this week.</p>`}</section></div>
   <section class="card"><h2>Match log</h2>${log.length ? `<div class="scroll"><table class="grid tight"><thead><tr><th class="name">Match</th><th>Result</th><th>Points</th><th>Mins</th>${mc.map(k => `<th title="${COLS[k].t}">${COLS[k].l}</th>`).join("")}</tr></thead><tbody>${log.map(r => `<tr><th scope="row" class="name"><small>GW${r[0]}</small> ${vs(r[1], r[2])}</th><td>${r[3]}–${r[4]}</td><td class="on">${r[C.pts]}</td><td>${r[C.min]}</td>${mc.map(k => `<td>${fx(r[C[k]], /^x/.test(k) ? 2 : 0)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<p class="soft">No minutes yet this season.</p>`}</section>`;
 }
 
@@ -219,7 +219,7 @@ const where = p => p.next[0] ? `${T[p.next[0][1]].name}, ${p.next[0][2] ? "home"
 function advice() {
   const [a, b] = duo.map(i => byId.get(i)), one = next1(a) - next1(b), five = next5(a) - next5(b), w = one >= 0 ? a : b, l = w === a ? b : a, far = five >= 0 ? a : b;
   const near = Math.abs(one) < .3, out = duo.map(i => byId.get(i)).filter(p => p.status !== "a");
-  const say = a === b ? "Choose two different players." : near ? `<b>Very close this week.</b> ${esc(far.name)} has the better next five, by ${fx(Math.abs(five))} points.` : `<b>Go with ${esc(w.name)}.</b> The model expects ${fx(Math.abs(one))} more points this week${far === w ? `, and ${fx(Math.abs(five))} more over the next five` : `, but ${esc(l.name)} is ${fx(Math.abs(five))} ahead over the next five`}.`;
+  const say = a === b ? "Choose two different players." : near ? `<b>Very close this week.</b> ${esc(far.name)} has the better next five, by ${fx(Math.abs(five))} points.` : `<b>Go with ${esc(w.name)}.</b> The algorithm expects ${fx(Math.abs(one))} more points this week${far === w ? `, and ${fx(Math.abs(five))} more over the next five` : `, but ${esc(l.name)} is ${fx(Math.abs(five))} ahead over the next five`}.`;
   const top = Math.max(next1(a), next1(b), 1);
   $("#k-help").innerHTML = `<h2>Help me choose</h2><p class="soft">Stuck between two players? Tap a name to change it.</p><ul class="versus">${[a, b].map((p, i) => `<li><button data-open="slot${i}" aria-label="Change ${esc(p.name)}">${shirt(p.team)}<span>${esc(p.name)}<small>£${fx(p.price)}m, ${where(p)}</small></span></button><b>${fx(next1(p))}</b><div><i style="width:${100 * next1(p) / top}%;background:var(--${p === w || near ? "model" : "mute"})"></i></div></li>`).join("")}</ul><p class="say" aria-live="polite">${say}</p>${out.map(p => `<p class="soft">${esc(p.name)}: ${esc(p.news || "unavailable")}</p>`).join("")}${a === b ? "" : `<a class="deep" href="#compare-${a.id}-${b.id}">Compare every stat</a>`}`;
 }
@@ -230,11 +230,11 @@ function best() {
 function picks() {
   const c = boss(), rank = P.filter(p => p.status === "a").sort((a, b) => next1(b) - next1(a)).slice(0, 4), list = rank.includes(c) ? rank : [c, ...rank.slice(0, 3)];
   duo ??= list.filter(p => p !== c).slice(0, 2).map(p => p.id);
-  $("#k-live").innerHTML = `<div class="cols"><section class="card"><div class="row"><h2>Captain ${esc(c.name)}</h2></div><p class="soft">Forecast once doubled, with the chance of 8 or more points before doubling.</p><ol class="list">${list.map(p => spot(p, fx(2 * next1(p)), `${p === c ? "Model’s captain, " : ""}${fx(100 * (p.haul || 0), 0)}% chance of 8+`)).join("")}</ol></section><section class="card" id="k-help"></section></div>
+  $("#k-live").innerHTML = `<div class="cols"><section class="card"><div class="row"><h2>Captain ${esc(c.name)}</h2></div><p class="soft">Forecast once doubled, with the chance of 8 or more points before doubling.</p><ol class="list">${list.map(p => spot(p, fx(2 * next1(p)), `${p === c ? "Our pick, " : ""}${fx(100 * (p.haul || 0), 0)}% chance of 8+`)).join("")}</ol></section><section class="card" id="k-help"></section></div>
   <div class="row mid"><h2>Best picks by position</h2>${seg("best", [["f1", "This week"], ["f5", "Next 5"], ["fv", "Value"]], by)}</div><p class="soft" id="k-note"></p><div class="lists" id="k-best"></div>`;
   advice(); best(); note();
 }
-const note = () => { $("#k-note").textContent = {f1: "Points the model expects this gameweek.", f5: "Points the model expects over the next five gameweeks: the best guide for a transfer.", fv: "Expected points over the next five gameweeks for each £1m."}[by]; };
+const note = () => { $("#k-note").textContent = {f1: "Points the algorithm expects this gameweek.", f5: "Points the algorithm expects over the next five gameweeks: the best guide for a transfer.", fv: "Expected points over the next five gameweeks for each £1m."}[by]; };
 function tick() {
   const c = $("#clock"), s = Math.floor((Date.parse(c.dataset.at) - Date.now()) / 1000);
   if (s <= 0) { c.innerHTML = "Locked<small>score to follow</small>"; c.previousElementSibling.textContent = "Picks for this week"; return; }
