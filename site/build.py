@@ -1,4 +1,4 @@
-"""Builds the public website: the model's team against what actually happened.
+"""Builds the public website: the model's picks for people to follow, the data to make their own, and how the picks turned out.
 
 Usage: python site/build.py [output folder]      (default site/dist, which is git-ignored)
 Writes the page shell plus data.json and matches.json (site/stats.py), which app.js turns into the screens.
@@ -57,6 +57,15 @@ def pitch(squad):
     return f'<figure class="pitch"><div class="turf">{lines}</div><figcaption>On the bench: {bench}</figcaption></figure>'
 
 
+def squad_table(squad):
+    def rows(players):
+        return "".join(f'<tr><th scope="row" class="name"><div><span><a href="#player-{p["id"]}">{e(p["name"])}</a>{" (C)" if p["captain"] else ""}<small>{p["position"]}, {fixture(p)}</small></span></div></th>'
+                       f'<td>£{p1(p["price"])}m</td><td>{p1(p["predicted"])}</td></tr>' for pos in ROWS for p in players if p["position"] == pos)
+    head = '<tr class="part"><th scope="rowgroup" class="name">{}</th><td></td><td></td></tr>'
+    return (f'<table class="grid tight squad"><thead><tr><th class="name">Player</th><th>Price</th><th>Forecast</th></tr></thead><tbody>{head.format("Start")}{rows([p for p in squad if p["starter"]])}'
+            f'{head.format("Bench")}{rows([p for p in squad if not p["starter"]])}<tr class="part"><th scope="row" class="name">Squad cost</th><td>£{p1(sum(p["price"] for p in squad))}m</td><td></td></tr></tbody></table>')
+
+
 def bars(rows, top):
     kinds = [("model", "Predicted"), ("actual", "Actual"), ("average", "Average manager")]
     out = []
@@ -99,8 +108,8 @@ def proof(f, d, start):
         if not weeks:
             return ""
         t = vf.totals(weeks)
-    return (f'<div><dt>Beat the average manager</dt><dd>{t["weeks_model_beat_average"]} of {t["weeks_counted"]} weeks<small>{label}</small></dd></div>'
-            f'<div><dt>Model v average manager</dt><dd>{n(t["model_actual"])} – {n(t["game_average"])}<small>points, {label}</small></dd></div>')
+    return (f'<div><dt>Picks beat the average manager</dt><dd>{t["weeks_model_beat_average"]} of {t["weeks_counted"]} weeks<small>{label}</small></dd></div>'
+            f'<div><dt>Picks v average manager</dt><dd>{n(t["model_actual"])} – {n(t["game_average"])}<small>points, {label}</small></dd></div>')
 
 
 def testing(d, start):
@@ -146,12 +155,13 @@ def render(dashboard, config, start=vf.SERIES_START):
     locked = {(p["web_name"], p["position"]): p for p in entry["squad"]}
     for p in team["squad"]:
         p["id"], p["predicted"] = (locked[p["name"], p["position"]][k] for k in ("id", "predicted_points"))
-    description = f"A machine-learning model picks a Fantasy Premier League team every gameweek. We publish its prediction before the deadline, then the real score. Gameweek {gw}: {n(team['predicted_total'])} points predicted."
+        p["price"] = locked[p["name"], p["position"]]["now_cost"] / 10
+    description = f"Fantasy Premier League picks from a machine-learning model: captain, best players in every position and a full team each gameweek, plus the stats to make your own choices."
     url = config["url"].rstrip("/")
     values = {
         "NAME": e(config["name"]), "DESCRIPTION": e(description), "GW": gw, "TOTAL": n(team["predicted_total"]), "PROOF": proof(f, dashboard, start),
         "DEADLINE": f["deadline"], "DEADLINE_ISO": f["deadline_iso"],
-        "PITCH": pitch(team["squad"]), "SCOREBOARD": scoreboard(f), "TESTING": testing(dashboard, start), "LAST_WEEK": last_week(f),
+        "PITCH": pitch(team["squad"]), "SQUAD": squad_table(team["squad"]), "SCOREBOARD": scoreboard(f), "TESTING": testing(dashboard, start), "LAST_WEEK": last_week(f),
         "JOURNEY": journey(f), "NEXT_SEASON": e(config["next_season"]),
         "STEPS": "".join(f'<li><h3>{e(s["name"])}</h3><p>{e(s["what"])}.</p></li>' for s in built["steps"]),
         "ROWS": f'{built["past_performances_learned_from"]:,}', "PLAYERS": built["players_forecast"], "SIGNALS": built["signals_per_player"],

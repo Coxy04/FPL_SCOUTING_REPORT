@@ -15,10 +15,11 @@
   <a class="logo" href="#home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="17" width="7" height="11" rx="1.5" fill="#3ecb97"/><rect x="12.500" y="11" width="7" height="17" rx="1.500" fill="#3ecb97"/><rect x="23" y="5" width="5" height="22" rx="1" fill="none" stroke="#3ecb97" stroke-width="2"/></svg><span>{{NAME}}</span></a>
   <nav aria-label="Main">
     <a href="#home" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z"/></svg>Home</a>
+    <a href="#picks" data-tab="picks"><svg viewBox="0 0 24 24"><path d="m4 12.5 5 5L20 6.5"/></svg>Picks</a>
     <a href="#players" data-tab="players"><svg viewBox="0 0 24 24"><path d="M8 4 3 7l2 5 3-1v9h8v-9l3 1 2-5-5-3c-1 2-2 3-4 3S9 6 8 4Z"/></svg>Players</a>
     <a href="#teams" data-tab="teams"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6Z"/></svg>Teams</a>
     <a href="#fixtures" data-tab="fixtures"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4ZM4 10h16M8 3v5M16 3v5"/></svg>Fixtures</a>
-    <a href="#model" data-tab="model"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Scoreboard</a>
+    <a href="#model" data-tab="model"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-10"/></svg>Results</a>
   </nav>
   <button class="search" data-open="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
   {{YOUTUBE}}
@@ -27,23 +28,27 @@
 <div data-view="home">
   <div class="hero">
     <div class="sky" aria-hidden="true"><i class="crowd"></i><i class="lamp"></i><i class="lamp r"></i></div>
-    <div class="pitchline"><h1 tabindex="-1">Can you beat the model?</h1>
-      <p class="big">{{NAME}} forecasts every Fantasy Premier League player, picks a team, then publishes its real score. This week it predicts {{TOTAL}} points.</p></div>
-    <div id="duel" class="duel"><p class="ask">Who is your captain this week?</p><div class="chips"></div></div>
+    <h1 tabindex="-1">Let the model pick your team</h1>
+    <p class="big">{{NAME}} forecasts every Fantasy Premier League player, every gameweek. Follow its picks, or use the same data to make your own.</p>
+    <p class="ways"><a class="go" href="#picks">See the picks</a><a class="go alt" href="#players">Explore the data</a></p>
+    <p class="plate"><b>Gameweek {{GW}} team</b> {{TOTAL}} points predicted</p>
     <div class="stage"><svg class="grass" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"><path fill="#1a6b48" d="M170 0H830L840 28H160Z"/><path fill="#1f7a53" d="M160 28H840L851 61H149Z"/><path fill="#1a6b48" d="M149 61H851L864 101H136Z"/><path fill="#1f7a53" d="M136 101H864L880 148H120Z"/><path fill="#1a6b48" d="M120 148H880L900 206H100Z"/><path fill="#1f7a53" d="M100 206H900L925 279H75Z"/><path fill="#1a6b48" d="M75 279H925L957 373H43Z"/><path fill="#1f7a53" d="M43 373H957L1000 500H0Z"/><path d="M179 3L821 3L985 500M179 3L15 500M302 0L285 83L715 83L698 0M408 0L405 27L595 27L592 0" fill="none" stroke="#ffffff66" stroke-width="2" vector-effect="non-scaling-stroke"/><ellipse cx="500" cy="500" rx="150" ry="62" fill="none" stroke="#ffffff66" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>{{PITCH}}</div>
   </div>
-  <dl class="proof"><div><dt>Picks lock in</dt><dd id="clock" data-at="{{DEADLINE_ISO}}">{{DEADLINE}}</dd></div>{{PROOF}}<div class="link"><a class="go" href="#model">See the scoreboard</a></div></dl>
+  <dl class="proof"><div><dt>Picks lock in</dt><dd id="clock" data-at="{{DEADLINE_ISO}}">{{DEADLINE}}</dd></div>{{PROOF}}<div class="link"><a class="go" href="#model">See every result</a></div></dl>
   <div id="lists" class="lists"><p class="empty">Loading stats…</p></div>
 </div>
+<div data-view="picks" hidden><div class="top"><h1 tabindex="-1">Gameweek {{GW}} picks</h1><p>Deadline: {{DEADLINE}}</p></div>
+  <div id="k-live"><p class="empty">Loading stats…</p></div>
+  <section class="card"><h2>The model’s full squad</h2><p class="soft">The model picks a fresh squad every week, so copying all of it takes a wildcard or free hit. With one or two transfers to use, start from the captain and the best picks above. These are the forecasts from when the squad was picked.</p>{{SQUAD}}</section></div>
 <div data-view="players" id="v-players" hidden></div>
 <div data-view="player" id="v-player" hidden></div>
 <div data-view="compare" id="v-compare" hidden></div>
 <div data-view="teams" id="v-teams" hidden></div>
 <div data-view="team" id="v-team" hidden></div>
 <div data-view="fixtures" id="v-fixtures" hidden></div>
-<div data-view="model" hidden><div class="top"><h1 tabindex="-1">Predicted against actual</h1><div class="seg"><a href="#model" aria-current="page">Scoreboard</a><a href="#how">How it works</a></div></div>
+<div data-view="model" hidden><div class="top"><h1 tabindex="-1">How the picks turned out</h1><div class="seg"><a href="#model" aria-current="page">Results</a><a href="#how">How it works</a></div></div>
   <div class="cols"><section class="card board">{{SCOREBOARD}}</section><section class="card">{{TESTING}}</section></div>{{LAST_WEEK}}</div>
-<div data-view="how" hidden><div class="top"><h1 tabindex="-1">How the model works</h1><div class="seg"><a href="#model">Scoreboard</a><a href="#how" aria-current="page">How it works</a></div></div>
+<div data-view="how" hidden><div class="top"><h1 tabindex="-1">How the model works</h1><div class="seg"><a href="#model">Results</a><a href="#how" aria-current="page">How it works</a></div></div>
   <p class="big">It has learned from {{ROWS}} player performances from this season and last, and forecasts {{PLAYERS}} players using {{SIGNALS}} signals about each one. It picks a fresh squad every week, with no transfer limits and no automatic substitutions.</p>
   <ol class="steps">{{STEPS}}</ol>
   <div class="cols"><section class="card"><h2>Ideas that earned a place</h2><ul class="tried">{{KEPT}}</ul></section><section class="card"><h2>Ideas we dropped</h2><ul class="tried">{{DROPPED}}</ul></section></div>

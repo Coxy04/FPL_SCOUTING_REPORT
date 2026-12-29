@@ -211,18 +211,30 @@ function fbody() {
   }
 }
 
-// ---- Captain duel on the front page ----
-function duel(id) {
-  const el = $("#duel"), boss = byId.get(+$(".turf .cap [data-id]").dataset.id), two = p => 2 * next1(p);
-  if (id == null) {
-    const quick = P.filter(p => p.status === "a" && p.id !== boss.id).sort((a, b) => next1(b) - next1(a)).slice(0, 3);
-    el.innerHTML = `<p class="ask">Who is your captain this week?</p><div class="chips">${[boss, ...quick].map(p => `<button data-cap="${p.id}">${shirt(p.team)}${esc(p.name)}</button>`).join("")}<button data-open="cap" class="other">Someone else</button></div>`; return;
-  }
-  const p = byId.get(id), gap = two(boss) - two(p), top = Math.max(two(boss), two(p), 1), same = p.id === boss.id;
-  const bar = (who, x, c) => `<li><span>${who}</span><strong>${shirt(x.team)}${esc(x.name)}</strong><div><i style="width:${100 * two(x) / top}%;background:${c}"></i></div><b>${fx(two(x))}</b></li>`;
-  const say = same ? `You agree with the model. So do a lot of people: ${fx(p.own, 0)}% of managers own him.` : Math.abs(gap) < .05 ? "Too close to call. The model has them level." : gap > 0 ? `The model prefers ${esc(boss.name)} by ${fx(gap)} points. ${esc(p.name)} has a ${fx(100 * (p.haul || 0), 0)}% chance of 8 or more before doubling; ${esc(boss.name)} has ${fx(100 * (boss.haul || 0), 0)}%.` : `Good shout. On the latest forecast ${esc(p.name)} is ${fx(-gap)} points ahead of the model's own pick.`;
-  el.innerHTML = `<ul class="versus">${same ? bar("You both", p, "var(--model)") : bar("You", p, "var(--pick)") + bar("Model", boss, "var(--model)")}</ul><p>${say}</p><p class="acts"><button data-again>Try another</button>${same ? `<a href="#player-${p.id}">See why</a>` : `<a href="#compare-${p.id}-${boss.id}">Full comparison</a>`}</p>`;
+// ---- Picks: what the model would do, and help with a decision ----
+let duo = null, by = "f1";
+const boss = () => byId.get(+$(".turf .cap [data-id]").dataset.id);
+const spot = (p, v, s) => `<li><a href="#player-${p.id}">${shirt(p.team)}<span>${esc(p.name)}<small>${s}</small></span><b>${v}</b></a></li>`;
+const where = p => p.next[0] ? `${T[p.next[0][1]].name}, ${p.next[0][2] ? "home" : "away"}` : "No match";
+function advice() {
+  const [a, b] = duo.map(i => byId.get(i)), one = next1(a) - next1(b), five = next5(a) - next5(b), w = one >= 0 ? a : b, l = w === a ? b : a, far = five >= 0 ? a : b;
+  const near = Math.abs(one) < .3, out = duo.map(i => byId.get(i)).filter(p => p.status !== "a");
+  const say = a === b ? "Choose two different players." : near ? `<b>Very close this week.</b> ${esc(far.name)} has the better next five, by ${fx(Math.abs(five))} points.` : `<b>Go with ${esc(w.name)}.</b> The model expects ${fx(Math.abs(one))} more points this week${far === w ? `, and ${fx(Math.abs(five))} more over the next five` : `, but ${esc(l.name)} is ${fx(Math.abs(five))} ahead over the next five`}.`;
+  const top = Math.max(next1(a), next1(b), 1);
+  $("#k-help").innerHTML = `<h2>Help me choose</h2><p class="soft">Stuck between two players? Tap a name to change it.</p><ul class="versus">${[a, b].map((p, i) => `<li><button data-open="slot${i}" aria-label="Change ${esc(p.name)}">${shirt(p.team)}<span>${esc(p.name)}<small>£${fx(p.price)}m, ${where(p)}</small></span></button><b>${fx(next1(p))}</b><div><i style="width:${100 * next1(p) / top}%;background:var(--${p === w || near ? "model" : "mute"})"></i></div></li>`).join("")}</ul><p class="say" aria-live="polite">${say}</p>${out.map(p => `<p class="soft">${esc(p.name)}: ${esc(p.news || "unavailable")}</p>`).join("")}${a === b ? "" : `<a class="deep" href="#compare-${a.id}-${b.id}">Compare every stat</a>`}`;
 }
+function best() {
+  const m = COLS[by];
+  $("#k-best").innerHTML = [1, 2, 3, 4].map(pos => `<section class="card"><h3>${POSN[pos][0].toUpperCase() + POSN[pos].slice(1)}</h3><ol class="list">${P.filter(p => p.pos === pos && p.status === "a").sort((a, b) => m.get(b) - m.get(a)).slice(0, 5).map(p => spot(p, fx(m.get(p), m.dp), `£${fx(p.price)}m, ${where(p)}`)).join("")}</ol></section>`).join("");
+}
+function picks() {
+  const c = boss(), rank = P.filter(p => p.status === "a").sort((a, b) => next1(b) - next1(a)).slice(0, 4), list = rank.includes(c) ? rank : [c, ...rank.slice(0, 3)];
+  duo ??= list.filter(p => p !== c).slice(0, 2).map(p => p.id);
+  $("#k-live").innerHTML = `<div class="cols"><section class="card"><div class="row"><h2>Captain ${esc(c.name)}</h2></div><p class="soft">Forecast once doubled, with the chance of 8 or more points before doubling.</p><ol class="list">${list.map(p => spot(p, fx(2 * next1(p)), `${p === c ? "Model’s captain, " : ""}${fx(100 * (p.haul || 0), 0)}% chance of 8+`)).join("")}</ol></section><section class="card" id="k-help"></section></div>
+  <div class="row mid"><h2>Best picks by position</h2>${seg("best", [["f1", "This week"], ["f5", "Next 5"], ["fv", "Value"]], by)}</div><p class="soft" id="k-note"></p><div class="lists" id="k-best"></div>`;
+  advice(); best(); note();
+}
+const note = () => { $("#k-note").textContent = {f1: "Points the model expects this gameweek.", f5: "Points the model expects over the next five gameweeks: the best guide for a transfer.", fv: "Expected points over the next five gameweeks for each £1m."}[by]; };
 function tick() {
   const c = $("#clock"), s = Math.floor((Date.parse(c.dataset.at) - Date.now()) / 1000);
   if (s <= 0) { c.innerHTML = "Locked<small>score to follow</small>"; c.previousElementSibling.textContent = "Picks for this week"; return; }
@@ -243,30 +255,29 @@ function home() {
     + box("In form, last 4", `<ol class="list">${top(p => st.get(p.id).pts).map(p => item(p, st.get(p.id).pts, `${fx(st.get(p.id).xgi)} xG+xA`)).join("")}</ol>`, "players", "All players")
     + box("Best run of fixtures", `<ol class="list">${run.map(t => `<li><a href="#team-${T[t.i].short.toLowerCase()}">${shirt(t.i)}<span>${esc(T[t.i].name)}<small>${ahead(t.i).slice(0, 5).map(m => T[m.opp].short).join(", ")}</small></span><b>${fx(t.a, 2)}</b></a></li>`).join("")}</ol>`, "fixtures", "All fixtures")
     + box("Price changes due", `<ol class="list">${[...up.slice(0, 3).map(p => item(p, "Rise", `£${fx(p.price)}m, ${big(p.in - p.out)} net in`)), ...down.slice(0, 2).map(p => item(p, "Fall", `£${fx(p.price)}m, ${big(p.out - p.in)} net out`))].join("") || "<li>None due.</li>"}</ol>`, "players", "All players");
-  if (!$("#duel .versus")) duel();
   $$(".turf [data-id]").forEach(a => { const p = byId.get(+a.dataset.id), k = p && $(".shirt svg:not(.kit)", a); if (k) k.outerHTML = shirt(p.team); });
 }
 
 // ---- Search ----
 const fold = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ø/gi, "o").replace(/ß/g, "ss").toLowerCase();
-let adding = false, naming = false;
+let adding = false, slot = null;
 function hunt() {
   const f = fold($("#s-in").value.trim()), hit = (s) => { const i = s.indexOf(f); return i < 0 ? 9 : i === 0 || s[i - 1] === " " || s[i - 1] === "." ? 0 : 1; };
   const ps = P.filter(p => p.key.includes(f) && (f || p.status !== "u")).sort((a, b) => hit(fold(a.name)) - hit(fold(b.name)) || (a.status === "u") - (b.status === "u") || next5(b) - next5(a)).slice(0, 7);
-  const ts = adding || naming || !f ? [] : Object.keys(T).filter(i => fold(T[i].name + " " + T[i].short).includes(f)).slice(0, 3);
-  $("#s-out").innerHTML = [...ts.map(i => `<li><a href="#team-${T[i].short.toLowerCase()}">${shirt(i)}<span>${esc(T[i].name)}<small>Team</small></span></a></li>`), ...ps.map(p => `<li><a ${naming ? `data-cap="${p.id}" ` : ""}href="${naming ? "#home" : adding ? `#compare-${[...picked.filter(x => x !== p.id), p.id].slice(-4).join("-")}` : `#player-${p.id}`}">${shirt(p.team)}<span>${esc(p.name)}<small>${T[p.team].name}, ${POS[p.pos]}</small></span><b>${fx(next1(p))}</b></a></li>`)].join("") || `<li class="soft">Nothing found.</li>`;
+  const ts = adding || slot !== null || !f ? [] : Object.keys(T).filter(i => fold(T[i].name + " " + T[i].short).includes(f)).slice(0, 3);
+  $("#s-out").innerHTML = [...ts.map(i => `<li><a href="#team-${T[i].short.toLowerCase()}">${shirt(i)}<span>${esc(T[i].name)}<small>Team</small></span></a></li>`), ...ps.map(p => `<li><a ${slot !== null ? `data-slot="${p.id}" ` : ""}href="${slot !== null ? "#picks" : adding ? `#compare-${[...picked.filter(x => x !== p.id), p.id].slice(-4).join("-")}` : `#player-${p.id}`}">${shirt(p.team)}<span>${esc(p.name)}<small>${T[p.team].name}, ${POS[p.pos]}</small></span><b>${fx(next1(p))}</b></a></li>`)].join("") || `<li class="soft">Nothing found.</li>`;
 }
-function search(mode) { adding = mode === "add"; naming = mode === "cap"; $("#s-in").value = ""; $("#find").showModal(); hunt(); $("#s-in").focus(); }
+function search(mode) { adding = mode === "add"; slot = mode?.startsWith("slot") ? +mode[4] : null; $("#s-in").value = ""; $("#find").showModal(); hunt(); $("#s-in").focus(); }
 
 // ---- Moving between screens ----
 const go = h => { location.hash = h; };
 const spots = {}; let here = "", clicked = false;
 function route() {
-  const h = location.hash.slice(1) || "home", [name, ...rest] = h.split("-"), known = {home, players, teams, fixtures, player: () => player(+rest[0]), team: () => team(rest[0]), compare: () => compare(rest.map(Number)), model: () => {}, how: () => {}};
+  const h = location.hash.slice(1) || "home", [name, ...rest] = h.split("-"), known = {home, picks, players, teams, fixtures, player: () => player(+rest[0]), team: () => team(rest[0]), compare: () => compare(rest.map(Number)), model: () => {}, how: () => {}};
   const v = known[name] ? name : "home", top = clicked; clicked = false;
   const swap = () => {
     $$("main>[data-view]").forEach(s => s.hidden = s.dataset.view !== v);
-    if (P.length) known[v](); else if (!["home", "model", "how"].includes(v)) $(`#v-${v}`).innerHTML = `<p class="empty">Loading stats…</p>`;
+    if (P.length) known[v](); else if (!["home", "picks", "model", "how"].includes(v)) $(`#v-${v}`).innerHTML = `<p class="empty">Loading stats…</p>`;
     const tab = {player: "players", compare: "players", team: "teams", how: "model"}[v] || v;
     $$("nav [data-tab]").forEach(a => a.dataset.tab === tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     const h1 = $(`[data-view=${v}] h1`); document.title = (v === "home" || !h1 ? "" : h1.textContent + " · ") + document.body.dataset.name;
@@ -278,17 +289,17 @@ function route() {
 addEventListener("hashchange", route);
 addEventListener("scroll", () => { spots[here] = scrollY; }, {passive: true});
 document.addEventListener("click", e => {
-  const cap = e.target.closest("[data-cap]"); if (cap) { e.preventDefault(); if ($("#find").open) $("#find").close(); duel(+cap.dataset.cap); return; }
+  const s = e.target.closest("[data-slot]"); if (s) { e.preventDefault(); duo[slot] = +s.dataset.slot; $("#find").close(); return advice(); }
   const a = e.target.closest("a[href^='#']"); if (a) { clicked = true; if ($("#find").open) $("#find").close(); if (a.hash === location.hash) scrollTo(0, 0); return; }
   if (e.target.id === "find") return $("#find").close();
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
   if (d.open) return P.length && search(d.open);
-  if (d.again !== undefined) return duel();
   if (d.pick) return pick(+d.pick);
   if (d.drop) return go("compare-" + picked.filter(i => i !== +d.drop).join("-"));
   if (d.tip) { $("#read").textContent = d.tip; return; }
   const press = k => $$(`[data-${k}]`).forEach(x => x.setAttribute("aria-pressed", x === b));
-  if (d.pos !== undefined) { q.pos = +d.pos; q.n = 40; press("pos"); rows(); }
+  if (d.best) { by = d.best; press("best"); best(); note(); }
+  else if (d.pos !== undefined) { q.pos = +d.pos; q.n = 40; press("pos"); rows(); }
   else if (d.view) { q.view = d.view; q.sort = VIEWS[d.view][0]; q.dir = -1; q.n = 40; press("view"); rows(); $("#p-table").scrollLeft = 0; }
   else if (d.sort) { if (q.sort === d.sort) q.dir *= -1; else { q.sort = d.sort; q.dir = COLS[d.sort].low ? 1 : -1; } rows(); $(`[data-sort=${d.sort}]`).focus({preventScroll: true}); }
   else if (b.id === "p-per") { q.per = !q.per; b.setAttribute("aria-pressed", q.per); if (q.per && q.mins < 270) $("#p-min").value = q.mins = 270; rows(); }
@@ -327,5 +338,5 @@ Promise.all([load("data.json"), load("matches.json")]).then(([d, m]) => {
   P = d.players.map(r => Object.fromEntries(d.columns.map((c, i) => [c, r[i]])));
   for (const p of P) { p.key = fold(`${p.name} ${p.full} ${T[p.team].name} ${T[p.team].short}`); byId.set(p.id, p); }
   home(); if (!/^#?(home|model|how)?$/.test(location.hash)) { here = ""; route(); }
-}).catch(() => { $("#lists").innerHTML = `<p class="empty">The stats could not load. Check your connection and refresh the page.</p>`; $$("#v-players,#v-teams,#v-fixtures,#v-player,#v-team,#v-compare").forEach(s => s.innerHTML = $("#lists").innerHTML); });
+}).catch(() => { $("#lists").innerHTML = `<p class="empty">The stats could not load. Check your connection and refresh the page.</p>`; $$("#k-live,#v-players,#v-teams,#v-fixtures,#v-player,#v-team,#v-compare").forEach(s => s.innerHTML = $("#lists").innerHTML); });
 }

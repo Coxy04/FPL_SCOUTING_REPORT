@@ -65,9 +65,16 @@ class Site(unittest.TestCase):
     def test_the_pitch_adds_up_to_the_locked_prediction(self):
         points = [float(x) for x in re.findall(r'class="pts">([\d.]+)', self.launch)]
         captain = float(re.search(r'<li class=cap>.*?class="pts">([\d.]+)', self.launch)[1])
-        total = float(re.search(r"it predicts ([\d.]+) points", self.launch)[1])
+        total = float(re.search(r"([\d.]+) points predicted</p>", self.launch)[1])
         self.assertEqual(len(points), 11)
         self.assertAlmostEqual(sum(points) + captain, total, delta=0.6)    # 12 numbers, each rounded to 0.1
+
+    def test_the_squad_to_copy_is_fifteen_players_in_budget(self):
+        table = self.launch[self.launch.index('class="grid tight squad"'):]
+        table = table[:table.index("</table>")]
+        self.assertEqual(table.count('href="#player-'), 15)
+        prices = [float(x) for x in re.findall(r"£([\d.]+)m", table)]
+        self.assertAlmostEqual(sum(prices[:-1]), prices[-1], places=1)
 
     def test_nobodys_own_team_is_on_the_page(self):
         mine = json.dumps(self.dashboard["MY_TEAM"], ensure_ascii=False)
