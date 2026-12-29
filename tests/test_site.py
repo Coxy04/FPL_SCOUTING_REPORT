@@ -65,7 +65,7 @@ class Site(unittest.TestCase):
     def test_the_pitch_adds_up_to_the_locked_prediction(self):
         points = [float(x) for x in re.findall(r'class="pts">([\d.]+)', self.launch)]
         captain = float(re.search(r'<li class=cap>.*?class="pts">([\d.]+)', self.launch)[1])
-        total = float(re.search(r"The model says ([\d.]+) points", self.launch)[1])
+        total = float(re.search(r"it predicts ([\d.]+) points", self.launch)[1])
         self.assertEqual(len(points), 11)
         self.assertAlmostEqual(sum(points) + captain, total, delta=0.6)    # 12 numbers, each rounded to 0.1
 

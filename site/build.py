@@ -11,7 +11,6 @@ import json
 import re
 import shutil
 import sys
-from datetime import datetime
 from html import escape as e
 from pathlib import Path
 
@@ -86,9 +85,26 @@ def scoreboard(f):
     return head + bars(rows, top)
 
 
-def testing(d, start):
+def tested_weeks(d, start):
     averages = {h["event"]: h["average"] for h in d["MY_TEAM"]["my_history"]}
-    weeks = [w for w in vf.tracked_weeks(d["TEAM_HISTORY"], averages) if w["gw"] < start]
+    return [w for w in vf.tracked_weeks(d["TEAM_HISTORY"], averages) if w["gw"] < start]
+
+
+def proof(f, d, start):
+    """The record on the front page: this series once it has scores, the test weeks until then, and always said which."""
+    t = f.get("running_total")
+    label = "since we started counting" if t else "in testing"
+    if not t:
+        weeks = tested_weeks(d, start)
+        if not weeks:
+            return ""
+        t = vf.totals(weeks)
+    return (f'<div><dt>Beat the average manager</dt><dd>{t["weeks_model_beat_average"]} of {t["weeks_counted"]} weeks<small>{label}</small></dd></div>'
+            f'<div><dt>Model v average manager</dt><dd>{n(t["model_actual"])} – {n(t["game_average"])}<small>points, {label}</small></dd></div>')
+
+
+def testing(d, start):
+    weeks = tested_weeks(d, start)
     if not weeks:
         return ""
     t = vf.totals(weeks)
@@ -130,14 +146,11 @@ def render(dashboard, config, start=vf.SERIES_START):
     locked = {(p["web_name"], p["position"]): p for p in entry["squad"]}
     for p in team["squad"]:
         p["id"], p["predicted"] = (locked[p["name"], p["position"]][k] for k in ("id", "predicted_points"))
-    captain = next(p for p in team["squad"] if p["captain"])
-    picked = datetime.fromisoformat(entry["picked_at"]).astimezone(vf.LONDON).strftime("%-d %B at %H:%M")
     description = f"A machine-learning model picks a Fantasy Premier League team every gameweek. We publish its prediction before the deadline, then the real score. Gameweek {gw}: {n(team['predicted_total'])} points predicted."
     url = config["url"].rstrip("/")
     values = {
-        "NAME": e(config["name"]), "DESCRIPTION": e(description), "GW": gw, "TOTAL": n(team["predicted_total"]),
-        "HEADLINE": f'The model says {n(team["predicted_total"])} points this week',
-        "CAPTAIN": e(captain["name"]), "CAPTAIN_POINTS": n(2 * captain["predicted"]), "DEADLINE": f["deadline"], "DEADLINE_ISO": f["deadline_iso"], "PICKED": picked,
+        "NAME": e(config["name"]), "DESCRIPTION": e(description), "GW": gw, "TOTAL": n(team["predicted_total"]), "PROOF": proof(f, dashboard, start),
+        "DEADLINE": f["deadline"], "DEADLINE_ISO": f["deadline_iso"],
         "PITCH": pitch(team["squad"]), "SCOREBOARD": scoreboard(f), "TESTING": testing(dashboard, start), "LAST_WEEK": last_week(f),
         "JOURNEY": journey(f), "NEXT_SEASON": e(config["next_season"]),
         "STEPS": "".join(f'<li><h3>{e(s["name"])}</h3><p>{e(s["what"])}.</p></li>' for s in built["steps"]),

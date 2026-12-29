@@ -211,6 +211,26 @@ function fbody() {
   }
 }
 
+// ---- Captain duel on the front page ----
+function duel(id) {
+  const el = $("#duel"), boss = byId.get(+$(".turf .cap [data-id]").dataset.id), two = p => 2 * next1(p);
+  if (id == null) {
+    const quick = P.filter(p => p.status === "a" && p.id !== boss.id).sort((a, b) => next1(b) - next1(a)).slice(0, 3);
+    el.innerHTML = `<p class="ask">Who is your captain this week?</p><div class="chips">${[boss, ...quick].map(p => `<button data-cap="${p.id}">${shirt(p.team)}${esc(p.name)}</button>`).join("")}<button data-open="cap" class="other">Someone else</button></div>`; return;
+  }
+  const p = byId.get(id), gap = two(boss) - two(p), top = Math.max(two(boss), two(p), 1), same = p.id === boss.id;
+  const bar = (who, x, c) => `<li><span>${who}</span><strong>${shirt(x.team)}${esc(x.name)}</strong><div><i style="width:${100 * two(x) / top}%;background:${c}"></i></div><b>${fx(two(x))}</b></li>`;
+  const say = same ? `You agree with the model. So do a lot of people: ${fx(p.own, 0)}% of managers own him.` : Math.abs(gap) < .05 ? "Too close to call. The model has them level." : gap > 0 ? `The model prefers ${esc(boss.name)} by ${fx(gap)} points. ${esc(p.name)} has a ${fx(100 * (p.haul || 0), 0)}% chance of 8 or more before doubling; ${esc(boss.name)} has ${fx(100 * (boss.haul || 0), 0)}%.` : `Good shout. On the latest forecast ${esc(p.name)} is ${fx(-gap)} points ahead of the model's own pick.`;
+  el.innerHTML = `<ul class="versus">${same ? bar("You both", p, "var(--model)") : bar("You", p, "var(--pick)") + bar("Model", boss, "var(--model)")}</ul><p>${say}</p><p class="acts"><button data-again>Try another</button>${same ? `<a href="#player-${p.id}">See why</a>` : `<a href="#compare-${p.id}-${boss.id}">Full comparison</a>`}</p>`;
+}
+function tick() {
+  const c = $("#clock"), s = Math.floor((Date.parse(c.dataset.at) - Date.now()) / 1000);
+  if (s <= 0) { c.innerHTML = "Locked<small>score to follow</small>"; c.previousElementSibling.textContent = "Picks for this week"; return; }
+  const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60, two = x => String(x).padStart(2, "0");
+  c.innerHTML = `${d ? `${d}d ${h}h ${two(m)}m` : `${h}h ${two(m)}m ${two(s % 60)}s`}<small>${c.dataset.when ??= c.textContent}</small>`;
+  setTimeout(tick, 1000);
+}
+
 // ---- Home lists ----
 function home() {
   const st = totals(4), live = P.filter(p => p.status === "a");
@@ -223,19 +243,20 @@ function home() {
     + box("In form, last 4", `<ol class="list">${top(p => st.get(p.id).pts).map(p => item(p, st.get(p.id).pts, `${fx(st.get(p.id).xgi)} xG+xA`)).join("")}</ol>`, "players", "All players")
     + box("Best run of fixtures", `<ol class="list">${run.map(t => `<li><a href="#team-${T[t.i].short.toLowerCase()}">${shirt(t.i)}<span>${esc(T[t.i].name)}<small>${ahead(t.i).slice(0, 5).map(m => T[m.opp].short).join(", ")}</small></span><b>${fx(t.a, 2)}</b></a></li>`).join("")}</ol>`, "fixtures", "All fixtures")
     + box("Price changes due", `<ol class="list">${[...up.slice(0, 3).map(p => item(p, "Rise", `£${fx(p.price)}m, ${big(p.in - p.out)} net in`)), ...down.slice(0, 2).map(p => item(p, "Fall", `£${fx(p.price)}m, ${big(p.out - p.in)} net out`))].join("") || "<li>None due.</li>"}</ol>`, "players", "All players");
-  $$(".turf [data-id]").forEach(a => { const p = byId.get(+a.dataset.id), k = p && $(".shirt svg", a); if (k) k.outerHTML = shirt(p.team); });
+  if (!$("#duel .versus")) duel();
+  $$(".turf [data-id]").forEach(a => { const p = byId.get(+a.dataset.id), k = p && $(".shirt svg:not(.kit)", a); if (k) k.outerHTML = shirt(p.team); });
 }
 
 // ---- Search ----
 const fold = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ø/gi, "o").replace(/ß/g, "ss").toLowerCase();
-let adding = false;
+let adding = false, naming = false;
 function hunt() {
   const f = fold($("#s-in").value.trim()), hit = (s) => { const i = s.indexOf(f); return i < 0 ? 9 : i === 0 || s[i - 1] === " " || s[i - 1] === "." ? 0 : 1; };
   const ps = P.filter(p => p.key.includes(f) && (f || p.status !== "u")).sort((a, b) => hit(fold(a.name)) - hit(fold(b.name)) || (a.status === "u") - (b.status === "u") || next5(b) - next5(a)).slice(0, 7);
-  const ts = adding || !f ? [] : Object.keys(T).filter(i => fold(T[i].name + " " + T[i].short).includes(f)).slice(0, 3);
-  $("#s-out").innerHTML = [...ts.map(i => `<li><a href="#team-${T[i].short.toLowerCase()}">${shirt(i)}<span>${esc(T[i].name)}<small>Team</small></span></a></li>`), ...ps.map(p => `<li><a href="${adding ? `#compare-${[...picked.filter(x => x !== p.id), p.id].slice(-4).join("-")}` : `#player-${p.id}`}">${shirt(p.team)}<span>${esc(p.name)}<small>${T[p.team].name}, ${POS[p.pos]}</small></span><b>${fx(next1(p))}</b></a></li>`)].join("") || `<li class="soft">Nothing found.</li>`;
+  const ts = adding || naming || !f ? [] : Object.keys(T).filter(i => fold(T[i].name + " " + T[i].short).includes(f)).slice(0, 3);
+  $("#s-out").innerHTML = [...ts.map(i => `<li><a href="#team-${T[i].short.toLowerCase()}">${shirt(i)}<span>${esc(T[i].name)}<small>Team</small></span></a></li>`), ...ps.map(p => `<li><a ${naming ? `data-cap="${p.id}" ` : ""}href="${naming ? "#home" : adding ? `#compare-${[...picked.filter(x => x !== p.id), p.id].slice(-4).join("-")}` : `#player-${p.id}`}">${shirt(p.team)}<span>${esc(p.name)}<small>${T[p.team].name}, ${POS[p.pos]}</small></span><b>${fx(next1(p))}</b></a></li>`)].join("") || `<li class="soft">Nothing found.</li>`;
 }
-function search(add = false) { adding = add; $("#s-in").value = ""; $("#find").showModal(); hunt(); $("#s-in").focus(); }
+function search(mode) { adding = mode === "add"; naming = mode === "cap"; $("#s-in").value = ""; $("#find").showModal(); hunt(); $("#s-in").focus(); }
 
 // ---- Moving between screens ----
 const go = h => { location.hash = h; };
@@ -257,10 +278,12 @@ function route() {
 addEventListener("hashchange", route);
 addEventListener("scroll", () => { spots[here] = scrollY; }, {passive: true});
 document.addEventListener("click", e => {
+  const cap = e.target.closest("[data-cap]"); if (cap) { e.preventDefault(); if ($("#find").open) $("#find").close(); duel(+cap.dataset.cap); return; }
   const a = e.target.closest("a[href^='#']"); if (a) { clicked = true; if ($("#find").open) $("#find").close(); if (a.hash === location.hash) scrollTo(0, 0); return; }
   if (e.target.id === "find") return $("#find").close();
   const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
-  if (d.open) return P.length && search(d.open === "add");
+  if (d.open) return P.length && search(d.open);
+  if (d.again !== undefined) return duel();
   if (d.pick) return pick(+d.pick);
   if (d.drop) return go("compare-" + picked.filter(i => i !== +d.drop).join("-"));
   if (d.tip) { $("#read").textContent = d.tip; return; }
@@ -296,7 +319,7 @@ document.addEventListener("keydown", e => {
 });
 let sized; const ro = new ResizeObserver(() => { clearTimeout(sized); sized = setTimeout(() => { if ($("#map") && here === "teams") map(); if ($("#line") && here.startsWith("compare")) line(picked.map(i => byId.get(i))); }, 120); }); ro.observe($("main"));
 
-const due = $("#deadline"); if (Date.now() > Date.parse(due.dataset.at)) due.textContent = "Passed. The score goes up once the points are final.";
+tick();
 const load = f => fetch(f).then(r => { if (!r.ok) throw Error(f); return r.json(); });
 route();
 Promise.all([load("data.json"), load("matches.json")]).then(([d, m]) => {
