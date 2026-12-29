@@ -7,12 +7,12 @@
 <meta name="description" content="{{DESCRIPTION}}">
 <meta property="og:title" content="{{NAME}}: gameweek {{GW}}"><meta property="og:description" content="{{DESCRIPTION}}"><meta property="og:type" content="website">
 {{HEAD}}
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23199e70'/%3E%3Crect x='7.5' y='12' width='17' height='14' rx='4' fill='%23fff'/%3E%3Ccircle cx='12.7' cy='19' r='2.1' fill='%230d1210'/%3E%3Ccircle cx='19.3' cy='19' r='2.1' fill='%230d1210'/%3E%3Cpath d='M12.5 23.2h7' stroke='%230d1210' stroke-width='1.5' stroke-linecap='round'/%3E%3Cpath d='M6.5 14c0-6 4-8.500 9.500-8.500S25 7.800 25.500 11.500L28.500 13.800C26 15 10 15 6.500 14Z' fill='%230d1210'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-3 -3 38 38'%3E%3Crect x='-3' y='-3' width='38' height='38' rx='8' fill='%230d1210'/%3E%3Crect x='3' y='17' width='7' height='11' rx='1.5' fill='%233ecb97'/%3E%3Crect x='12.500' y='11' width='7' height='17' rx='1.500' fill='%233ecb97'/%3E%3Crect x='23' y='5' width='5' height='22' rx='1' fill='none' stroke='%233ecb97' stroke-width='2'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-name="{{NAME}}">
 <header>
-  <a class="logo" href="#home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#199e70"/><rect x="7.5" y="12" width="17" height="14" rx="4" fill="#fff"/><circle cx="12.7" cy="19" r="2.1" fill="#0d1210"/><circle cx="19.3" cy="19" r="2.1" fill="#0d1210"/><path d="M12.5 23.2h7" stroke="#0d1210" stroke-width="1.5" stroke-linecap="round"/><path d="M6.5 14c0-6 4-8.500 9.500-8.500S25 7.800 25.500 11.500L28.500 13.800C26 15 10 15 6.500 14Z" fill="#0d1210"/></svg><span>{{NAME}}</span></a>
+  <a class="logo" href="#home"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="17" width="7" height="11" rx="1.5" fill="#3ecb97"/><rect x="12.500" y="11" width="7" height="17" rx="1.500" fill="#3ecb97"/><rect x="23" y="5" width="5" height="22" rx="1" fill="none" stroke="#3ecb97" stroke-width="2"/></svg><span>{{NAME}}</span></a>
   <nav aria-label="Main">
     <a href="#home" data-tab="home"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z"/></svg>Home</a>
     <a href="#players" data-tab="players"><svg viewBox="0 0 24 24"><path d="M8 4 3 7l2 5 3-1v9h8v-9l3 1 2-5-5-3c-1 2-2 3-4 3S9 6 8 4Z"/></svg>Players</a>
@@ -27,8 +27,8 @@
 <div data-view="home">
   <div class="hero">
     <div class="sky" aria-hidden="true"><i class="crowd"></i><i class="lamp"></i><i class="lamp r"></i></div>
-    <div class="pitchline"><h1 tabindex="-1">Can you beat {{NAME}}?</h1>
-      <p class="big">Every gameweek it picks a Fantasy Premier League team, then we show its real score, right or wrong. This week it predicts {{TOTAL}} points.</p></div>
+    <div class="pitchline"><h1 tabindex="-1">Can you beat the model?</h1>
+      <p class="big">{{NAME}} forecasts every Fantasy Premier League player, picks a team, then publishes its real score. This week it predicts {{TOTAL}} points.</p></div>
     <div id="duel" class="duel"><p class="ask">Who is your captain this week?</p><div class="chips"></div></div>
     <div class="stage"><svg class="grass" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"><path fill="#1a6b48" d="M170 0H830L840 28H160Z"/><path fill="#1f7a53" d="M160 28H840L851 61H149Z"/><path fill="#1a6b48" d="M149 61H851L864 101H136Z"/><path fill="#1f7a53" d="M136 101H864L880 148H120Z"/><path fill="#1a6b48" d="M120 148H880L900 206H100Z"/><path fill="#1f7a53" d="M100 206H900L925 279H75Z"/><path fill="#1a6b48" d="M75 279H925L957 373H43Z"/><path fill="#1f7a53" d="M43 373H957L1000 500H0Z"/><path d="M179 3L821 3L985 500M179 3L15 500M302 0L285 83L715 83L698 0M408 0L405 27L595 27L592 0" fill="none" stroke="#ffffff66" stroke-width="2" vector-effect="non-scaling-stroke"/><ellipse cx="500" cy="500" rx="150" ry="62" fill="none" stroke="#ffffff66" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>{{PITCH}}</div>
   </div>
